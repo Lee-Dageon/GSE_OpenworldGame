@@ -12,6 +12,12 @@ inline constexpr int RiderTop[Rows] = {20, 17, 16, 16, 11, 9, 12, 11};
 inline constexpr int IdleTop[Rows] = {73, 66, 68, 65, 47, 42, 49, 59};
 inline constexpr int IdleGround[Rows] = {216, 215, 214, 209, 213, 207, 206, 200};
 inline constexpr float IdleFps = 3.0f;
+inline constexpr int MountedIdleTop[Rows] = {23, 18, 17, 14, 8, 11, 10, 10};
+inline constexpr int MountedIdleGround[Rows] = {217, 215, 214, 207, 211, 210, 206, 199};
+// Match each direction's median opaque height to the original mounted sheet; fixed across phases.
+inline constexpr float MountedIdleSizeRatio[Rows] = {
+    1.013055f, .989744f, .987179f, .939791f, .932500f, .989796f, .963918f, .943850f
+};
 // Screen direction order: SE, S, SW, W, NW, N, NE, E.
 inline int Direction(float x, float z)
 {

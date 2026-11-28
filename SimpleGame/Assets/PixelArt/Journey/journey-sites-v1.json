@@ -1,0 +1,16 @@
+{
+  "provider": "built-in image_gen",
+  "source": "C:\\Users\\82105\\.codex\\generated_images\\01a20374-6616-73f1-86be-15299e79ee8e\\exec-9edd36d7-6d13-4c24-87e2-01ce8f7b83b2.png",
+  "sha256": "9d9d0ce1e8899d4e1c5826938b20ebd1ba0d7a034ee10bc085e7179841138688",
+  "columns": 3,
+  "rows": 2,
+  "poses": [
+    "tracks",
+    "cart treasure",
+    "shortcut bridge",
+    "traveler",
+    "omen",
+    "camp"
+  ],
+  "prompt": "Transparent 3x2 quarter-view fantasy pixel RPG atlas: luminous paw prints, broken cart/chest, wooden bridge/signpost, tired hooded traveler, ancient claw marks/blue stone, campfire/bedroll/pennant. No text/grid/background."
+}

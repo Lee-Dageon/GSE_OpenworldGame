@@ -18,6 +18,10 @@ field_monster northern_den forest_predator 132 322
 field_monster desert_pack_01 displaced_boar 315 110
 field_monster desert_pack_02 displaced_boar 319 112
 field_monster camp_threat forest_predator -210 192
+field_monster refugee_escort_boar displaced_boar 430 -298
+field_monster refugee_escort_predator forest_predator 450 -302
+field_monster scout_escort_boar displaced_boar 500 -358
+field_monster scout_escort_predator forest_predator 520 -362
 field_monster drought_pack_01 mutated_guardian 660 -70
 field_monster drought_pack_02 displaced_boar 664 -66
 field_monster central_patrol mutated_guardian 540 594

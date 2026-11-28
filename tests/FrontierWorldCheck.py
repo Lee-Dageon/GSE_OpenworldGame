@@ -40,6 +40,18 @@ def blocked(p):
         any((x-a)**2+(z-b)**2<r*r for a,b,r in buckets.get((math.floor(x/16),math.floor(z/16)),[])))
 steps=[r for r in story if r and r[0]=='step']
 targets={r[1]:(float(r[4]),float(r[5])) for r in steps}
+encounters={r[1]:r for r in by('field_monster')}
+for quest,prefix in [('rescue_traveler','refugee'),('rescue_scout','scout')]:
+    start=targets[quest]
+    for index,(kind,template) in enumerate([('boar','displaced_boar'),('predator','forest_predator')],1):
+        enemy=encounters[f'{prefix}_escort_{kind}']
+        point=tuple(map(float,enemy[3:5]))
+        assert enemy[2]==template and not blocked(point)
+        assert abs(point[0]-start[0]-20*index)<.01 and abs(point[1]-start[1])<3
+    # The extended escort corridor and destination must stay open to both actors.
+    for offset in range(601):
+        point=(start[0]+offset*.1,start[1])
+        assert not blocked(point), ('escort route blocked',quest,point)
 spawn=tuple(map(float,by('spawn')[0][1:]))
 assert math.dist(spawn,targets['ancient_hunt'])>800
 for a,b in [('south_travel','south_tracks'),('forest_travel','forest_tracks'),('sand_travel','sand_records'),

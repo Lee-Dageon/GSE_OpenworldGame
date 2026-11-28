@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "GameConstants.h"
 #include "RollAnimation.h"
+#include "JourneySystem.h"
 #include "WeaponMotion.h"
 #include "NpcSystem.h"
 #include "WorldRenderer.h"
@@ -169,13 +170,15 @@ WorldRenderer::WorldRenderer(Renderer &renderer) : m_Renderer(renderer)
     m_HorseTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/Mounts/horse-gallop-v1.png");
     m_MountedTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/Mounts/hero-mounted-v1.png");
     m_HorseIdleTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/Mounts/horse-idle-v1.png");
-    for (auto texture : {m_HorseTexture, m_MountedTexture, m_HorseIdleTexture})
+    m_MountedIdleTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/Mounts/hero-mounted-idle-v1.png");
+    for (auto texture : {m_HorseTexture, m_MountedTexture, m_HorseIdleTexture, m_MountedIdleTexture})
         if (texture)
         {
             glBindTexture(GL_TEXTURE_2D, texture);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         }
+    m_JourneyTexture=m_Renderer.LoadTexture(L"./Assets/PixelArt/Journey/journey-sites-v1.png");
     m_PixelPlayer = m_PlayerTexture != 0;
     if (!m_PixelPlayer)
     {
@@ -324,7 +327,7 @@ WorldRenderer::WorldRenderer(Renderer &renderer) : m_Renderer(renderer)
                                  m_PixelTerrain ? m_TerrainTexture : 0u, m_PixelPlayer ? m_PlayerTexture : 0u,
                                  m_ElderTexture, m_NoticeBoardTexture, m_RockTexture, m_PineTexture,
                                  m_NpcTextures[0], m_NpcTextures[1], m_HouseVariants[0], m_HouseVariants[1],
-                                 m_CampfireTexture, m_GeneralWalkTexture, m_GeneralRunTexture, m_GeneralAttackTexture, m_GeneralRollTexture,
+                                 m_CampfireTexture, m_GeneralWalkTexture, m_GeneralRunTexture, m_GeneralAttackTexture, m_GeneralRollTexture, m_JourneyTexture,
                                  m_PixelAnimalTextures[0], m_PixelAnimalTextures[1], m_PixelAnimalTextures[2],
                                  m_Chapter1BoarTextures[0], m_Chapter1BoarTextures[1], m_Chapter1BoarTextures[2], m_PlayerHitTexture,
                                  m_AttackHitTextures[0], m_AttackHitTextures[1], m_AttackHitTextures[2], m_BoarLootTexture, m_SearchTexture, m_AnimalCarcassTexture, m_AncientGuardianTexture, m_PixelSceneryTexture,
@@ -340,7 +343,7 @@ WorldRenderer::WorldRenderer(Renderer &renderer) : m_Renderer(renderer)
 
 WorldRenderer::~WorldRenderer()
 {
-    for (auto texture : {m_HorseTexture, m_MountedTexture, m_HorseIdleTexture})
+    for (auto texture : {m_HorseTexture, m_MountedTexture, m_HorseIdleTexture, m_MountedIdleTexture})
         if (texture) glDeleteTextures(1, &texture);
     for (auto texture : m_AnimalHitTextures)
         if (texture != 0) glDeleteTextures(1, &texture);
@@ -380,7 +383,7 @@ WorldRenderer::~WorldRenderer()
     for (unsigned int texture : m_PixelAnimalTextures)
         if (texture != 0)
             glDeleteTextures(1, &texture);
-    for (unsigned int texture : {m_GeneralWalkTexture, m_GeneralRunTexture, m_GeneralAttackTexture, m_GeneralRollTexture})
+    for (unsigned int texture : {m_GeneralWalkTexture, m_GeneralRunTexture, m_GeneralAttackTexture, m_GeneralRollTexture, m_JourneyTexture})
         if (texture != 0)
             glDeleteTextures(1, &texture);
     for (unsigned int texture : {m_NpcTextures[0], m_NpcTextures[1], m_HouseVariants[0], m_HouseVariants[1],
@@ -544,21 +547,23 @@ bool WorldRenderer::DrawHorse(const GameState &state, bool mounted) const
     const Vec2 position = mounted ? state.player : state.horse.position;
     const Vec2 facing = mounted ? state.facing : state.horse.facing;
     const bool moving = mounted ? state.moving : state.horse.moving;
+    const bool mountedIdle = mounted && !moving && m_MountedIdleTexture != 0;
     const bool idle = !mounted && !moving && m_HorseIdleTexture != 0;
-    const auto texture = mounted ? m_MountedTexture : idle ? m_HorseIdleTexture : m_HorseTexture;
+    const auto texture = mountedIdle ? m_MountedIdleTexture : mounted ? m_MountedTexture : idle ? m_HorseIdleTexture : m_HorseTexture;
     if (!texture) return false;
     const int row = Direction(facing.x, facing.z);
-    const int frame = idle ? static_cast<int>(state.time * IdleFps) % Columns :
+    const int frame = (idle || mountedIdle) ? static_cast<int>(state.time * IdleFps) % Columns :
         moving ? static_cast<int>(state.time * GameConstants::Horse::GallopFps) % Columns : 0;
     const int x = frame * Width / Columns, right = (frame + 1) * Width / Columns;
     const int rowY = row * Height / Rows;
-    const int ground = rowY + (idle ? IdleGround[row] : Ground[row]);
-    const int y = rowY + (mounted ? RiderTop[row] : idle ? IdleTop[row] : HorseTop[row]);
+    const int ground = rowY + (mountedIdle ? MountedIdleGround[row] : idle ? IdleGround[row] : Ground[row]);
+    const int y = rowY + (mountedIdle ? MountedIdleTop[row] : mounted ? RiderTop[row] : idle ? IdleTop[row] : HorseTop[row]);
     const int bottom = ground + 2;
-    const float width = (right-x)*Scale, height = (bottom-y)*Scale;
+    const float scale = Scale * (mountedIdle ? MountedIdleSizeRatio[row] : 1.0f);
+    const float width = (right-x)*scale, height = (bottom-y)*scale;
     const Vec2 foot = ToScreen(position);
     DrawShadow(position, 78, 16);
-    m_Renderer.DrawSprite(texture, foot.x, foot.z + (ground - (y+bottom)*.5f)*Scale,
+    m_Renderer.DrawSprite(texture, foot.x, foot.z + (ground - (y+bottom)*.5f)*scale,
         width, height, x, y, Width, Height, 1, 1, 1, 1, 0, 0, 0,
         static_cast<float>(right-x), static_cast<float>(bottom-y), .5f);
     return true;
@@ -2365,6 +2370,35 @@ void WorldRenderer::RenderWorld(const GameState &state)
         }
         else if (const auto *goal=RegionSystem::Goal(entry.second,progress->second))
             DrawQuestGlimmer(RegionSystem::Target(entry.second,*goal),120);
+    }
+    for (const auto &site:JourneySystem::Sites())
+    {
+        if (!JourneySystem::Safe(state,site.position) || std::hypot(state.player.x-site.position.x,state.player.z-site.position.z)>32) continue;
+        const auto p=ToScreen(site.position);
+        const int icon=site.kind==6 ? 3 : site.kind;
+        const bool discovered=JourneySystem::Done(state,site.id);
+        const float sparklePhase=site.position.x*.071f+site.position.z*.113f+site.kind;
+        const float beaconPulse=.5f+.5f*std::sin(state.time*2.8f+sparklePhase);
+        // Unresolved discoveries shine independently; completed sites keep only a faint ground halo.
+        m_Renderer.DrawEffectRect(p.x,p.z+8,110+beaconPulse*18,44+beaconPulse*8,0,
+            1,.76f,.25f,discovered ? .06f : .18f+beaconPulse*.16f,3);
+        m_Renderer.SetSpriteEmission(discovered ? 0 : .6f+beaconPulse*.65f);
+        m_Renderer.DrawSprite(m_JourneyTexture,p.x,p.z+32,80,80,icon%3,icon/3,3,2,
+            discovered ? .65f : 1,1,1,1,0,0,0,1,1,.5f);
+        m_Renderer.SetSpriteEmission(0);
+        if (!discovered) DrawItemSparkle(site.position,100,sparklePhase);
+        m_Renderer.DrawLabel(p.x,p.z+80,site.kind==2 ? L"E 위험 지름길 / Shift+E 안전길" :
+            site.kind==5 ? L"E 야영지 / Shift+E 귀환" : site.kind==6 ? L"E 여행자 돕기" :
+            site.kind==3 ? L"선택형 생태 사건" : L"E 길목 발견",1,.9f,.65f,.45f,1,true);
+        if (site.kind==2 || site.kind==3)
+            for (int i=0;i<(site.kind==2 ? 1 : 2);++i)
+            {
+                const auto *enemy=JourneySystem::Find(state,site.id+"_enemy_"+std::to_string(i));
+                if (!enemy) continue;
+                const auto e=ToScreen(enemy->position);
+                DrawPixelAnimal(enemy->position,site.kind==3 && i==0 ? 1 : 0,{1,0},static_cast<int>(state.time*6)%4,70,enemy->health<=0);
+                if (enemy->health>0) m_Renderer.DrawLabel(e.x,e.z+70,(L"HP "+std::to_wstring(enemy->health)).c_str(),1,.6f,.4f,.5f,1,true);
+            }
     }
     if (state.arrowTime>0)
     {

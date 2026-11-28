@@ -21,6 +21,7 @@
 #include "LivingWorld.h"
 #include "RegionSystem.h"
 #include "PrologueSystem.h"
+#include "JourneySystem.h"
 #include "WeaponMotion.h"
 
 #include <algorithm>
@@ -252,6 +253,7 @@ void GameManager::UpdateGame(float deltaTime)
     }
     LivingWorld::Update(m_State,deltaTime);
     AdventureEvents::Update(m_State,deltaTime);
+    JourneySystem::Update(m_State,deltaTime);
     RegionSystem::Update(m_State,deltaTime);
     const float previousHealth = m_State.health;
     if ((m_State.quest == QuestStage::Hunt || StorySystem::IsHunting(m_State)) &&
@@ -385,6 +387,7 @@ void GameManager::HandleCommand(GameCommand command)
     if (command == GameCommand::Interact)
     {
         if (m_State.attackPending || m_State.dodge>0) return;
+        if (const auto *message=JourneySystem::Interact(m_State)) { ShowMessage(message); return; }
         if (const auto *message=AdventureEvents::Interact(m_State)) { ShowMessage(message); return; }
         if (const auto *message=RegionSystem::Interact(m_State)) { ShowMessage(message); return; }
         if ((m_State.quest == QuestStage::Trophy || StorySystem::HasDrop(m_State)) &&
@@ -496,7 +499,8 @@ void GameManager::ResolveAttack()
     }
     if (AdventureEvents::HitFestival(m_State,reach)) return;
     Vec2 extraPosition = {}; int extraDamage=0;
-    if (RegionSystem::Attack(m_State,reach,std::max(1,m_State.attackPower/GameConstants::Player::DamageDivisor),extraPosition,extraDamage) ||
+    if (JourneySystem::Attack(m_State,reach,std::max(1,m_State.attackPower/GameConstants::Player::DamageDivisor),extraPosition,extraDamage) ||
+        RegionSystem::Attack(m_State,reach,std::max(1,m_State.attackPower/GameConstants::Player::DamageDivisor),extraPosition,extraDamage) ||
         AdventureEvents::AttackRaid(m_State,reach,std::max(1,m_State.attackPower/GameConstants::Player::DamageDivisor),extraPosition,extraDamage))
     {
         RecordHit(extraPosition,extraDamage);
@@ -577,6 +581,7 @@ void GameManager::ResolveAttack()
 
 const wchar_t *GameManager::GetHint() const
 {
+    if (const auto *hint=JourneySystem::Hint(m_State)) return hint;
     for (const auto &entry:m_State.regions)
         if (m_State.player.x>=entry.second.minX && m_State.player.x<=entry.second.maxX &&
             m_State.player.z>=entry.second.minZ && m_State.player.z<=entry.second.maxZ)

@@ -15,6 +15,16 @@ bool Near(Vec2 a, Vec2 b, float radius)
     const float x = a.x-b.x, z = a.z-b.z;
     return x*x+z*z < radius*radius;
 }
+constexpr float RescueEscortDistance = 60.0f;
+bool EscortThreatened(const GameState &state, Vec2 escort)
+{
+    for (const auto &field : state.fieldMonsters)
+        if (!field.collected && field.monster.health > 0 &&
+            ((Near(field.monster.position, escort, 8) && WorldLayout::ClearLine(field.monster.position, escort)) ||
+             (Near(field.monster.position, state.player, 8) && WorldLayout::ClearLine(field.monster.position, state.player))))
+            return true;
+    return false;
+}
 void EnterStep(GameState &state)
 {
     const auto *step = StorySystem::Current(state);
@@ -151,7 +161,7 @@ Vec2 Target(const GameState &state)
 {
     const auto *step = Current(state);
     if (step && step->action==GameContent::StoryAction::Rescue && state.escorts[step->id=="rescue_scout" ? 1 : 0].following)
-        return {step->position.x+6,step->position.z};
+        return {step->position.x+RescueEscortDistance,step->position.z};
     return step ? ((IsHunting(state) || HasDrop(state)) ? state.monster.position : step->position) : state.world.elder;
 }
 std::wstring Objective(const GameState &state)
@@ -170,7 +180,9 @@ const wchar_t *Hint(const GameState &state)
     const auto *step = Current(state);
     if (!step) return nullptr;
     if (step->action==GameContent::StoryAction::Rescue && state.escorts[step->id=="rescue_scout" ? 1 : 0].following)
-        return L"동쪽 안전 표식까지 안내 · 멀어지면 돌아가 기다려 주세요.";
+        return EscortThreatened(state,state.escorts[step->id=="rescue_scout" ? 1 : 0].position) ?
+            L"짐승의 위협으로 동행인이 멈췄습니다. 주변 짐승을 처치하거나 멀리 유인하세요." :
+            L"동쪽 60단위 안전 표식까지 호송 · 길목의 짐승을 경계하세요. 멀어지면 동행인이 기다립니다.";
     if (HasDrop(state)) return MonsterSystem::IsInteractableDrop(state.monster,state.player) ? step->hint.c_str() : nullptr;
     return Near(state.player,Target(state),step->radius) ? step->hint.c_str() : nullptr;
 }
@@ -210,7 +222,7 @@ const wchar_t *Interact(GameState &state)
         {
             auto &escort=state.escorts[step->id=="rescue_scout" ? 1 : 0];
             if (!escort.following) { escort.position=step->position; escort.following=true; }
-            return L"구조 대상이 따라옵니다. 동쪽 6단위의 안전 표식까지 천천히 안내하세요. 멀어지면 기다립니다.";
+            return L"동쪽 60단위 안전 표식까지 호송하세요. 길목에 멧돼지와 포식자가 있습니다. 위협이 가까우면 동행인이 멈춥니다.";
         }
         return Advance(state);
     }
@@ -259,11 +271,12 @@ void Update(GameState &state,float deltaTime)
     {
         auto &escort=state.escorts[step->id=="rescue_scout" ? 1 : 0];
         if (!escort.following) return;
+        if (EscortThreatened(state,escort.position)) return;
         const float distance=std::hypot(state.player.x-escort.position.x,state.player.z-escort.position.z);
         if (distance<15 && distance>1)
             Navigation::Move(state.world,escort.position,state.player,std::max(0.0f,deltaTime)*3.2f,
                              deltaTime,escort.route);
-        const Vec2 safe={step->position.x+6,step->position.z};
+        const Vec2 safe={step->position.x+RescueEscortDistance,step->position.z};
         if (Near(state.player,safe,2) && Near(escort.position,safe,2))
         {
             escort.following=false; escort.arrived=true; ++state.rescuedSurvivors;

@@ -56,7 +56,7 @@ int main()
     const auto encoded=SaveGame::Encode(s);
     assert(SaveGame::Decode(encoded,s,restored));
     assert(restored.storage.stacks==s.storage.stacks && restored.baseLevels==s.baseLevels);
-    assert(restored.coins==s.coins && restored.fieldMonsters.size()==15 && restored.spearCrafted && restored.bowCrafted);
+    assert(restored.coins==s.coins && restored.fieldMonsters.size()==GameContent::Get().map.encounters.size() && restored.spearCrafted && restored.bowCrafted);
     auto invalid=encoded; invalid.replace(9,1,"9");
     assert(!SaveGame::Decode(invalid,s,restored));
     // V1 compatibility: remove the v2 extension and per-NPC health field.
@@ -92,8 +92,35 @@ int main()
     assert(StorySystem::DebugEnterStep(escort,"rescue_traveler"));
     const int step=escort.storyStep;
     assert(StorySystem::Interact(escort)); assert(escort.storyStep==step && escort.escorts[0].following);
-    escort.player=StorySystem::Target(escort);
-    for (int i=0;i<100 && escort.storyStep==step;++i) StorySystem::Update(escort,.05f);
+    const Vec2 rescueStart=escort.player, rescueGoal=StorySystem::Target(escort);
+    assert(std::abs(rescueGoal.x-rescueStart.x-60)<.01f);
+    escort.player=rescueGoal;
+    StorySystem::Update(escort,1);
+    assert(escort.storyStep==step && escort.escorts[0].position.x==rescueStart.x); // Too far: wait.
+    escort.player={430,-300}; escort.escorts[0].position={428,-300};
+    const Vec2 stopped=escort.escorts[0].position;
+    StorySystem::Update(escort,1);
+    assert(escort.escorts[0].position.x==stopped.x && escort.storyStep==step);
+    assert(std::wstring(StorySystem::Hint(escort)).find(L"위협")!=std::wstring::npos);
+    GameState escortRestored;
+    assert(SaveGame::Decode(SaveGame::Encode(escort),escort,escortRestored));
+    assert(escortRestored.escorts[0].following && StorySystem::Target(escortRestored).x==rescueGoal.x);
+    for (auto &enemy:escortRestored.fieldMonsters)
+        if (std::abs(enemy.home.x-430)<.01f && std::abs(enemy.home.z+298)<.01f)
+        {
+            const float health=escortRestored.health;
+            enemy.monster.attackCooldown=0;
+            MonsterSystem::UpdateWorldCombat(enemy.monster,escortRestored.world,enemy.monster.position,0,.1f,
+                escortRestored.health,0);
+            assert(escortRestored.health<health); // A real attack, not only a danger marker.
+        }
+    for (auto &enemy:escort.fieldMonsters) enemy.monster.health=0;
+    escort.player=rescueStart; escort.escorts[0].position=rescueStart;
+    for (int i=0;i<1200 && escort.storyStep==step;++i)
+    {
+        escort.player.x=std::min(rescueGoal.x,escort.player.x+.08f);
+        StorySystem::Update(escort,.05f);
+    }
     assert(escort.storyStep==step+1 && escort.escorts[0].arrived && escort.rescuedSurvivors==1);
     auto field=s.fieldMonsters[0]; field.monster.health=0;
     const int xp=s.experience;
