@@ -63,7 +63,9 @@ for r in steps:
                for a in (i*math.pi/4 for i in range(8))), r[1]
 
 fields = [r for r in map_rows if r[0] == "field_monster"]
-assert len(fields) == 15 and len({r[1] for r in fields}) == 15
+assert len(fields) >= 19 and len({r[1] for r in fields}) == len(fields)
+assert {'refugee_escort_boar', 'refugee_escort_predator',
+        'scout_escort_boar', 'scout_escort_predator'} <= {r[1] for r in fields}
 for r in fields:
     assert r[2] in monsters and not blocked(float(r[3]), float(r[4]))
 
@@ -99,4 +101,4 @@ for asset in regional_items["assets"]:
         assert image.mode=="RGBA" and list(image.size)==asset["dimensions"] and image.getchannel("A").getextrema()==(0,255)
 assert (game/"Data/Regions/index.gse").is_file() and (game/"Data/Regions/frost_reach.gse").is_file()
 poses=sum(e["rows"]*e["columns"] for e in metadata["assets"])
-print(f"PASS static: 5 chapters/39 goals, 15 field encounters, branch merge, 39 target/local approaches, {poses+2} RGBA poses, regional files and save/project wiring")
+print(f"PASS static: 5 chapters/39 goals, {len(fields)} field encounters, branch merge, 39 target/local approaches, {poses+2} RGBA poses, regional files and save/project wiring")

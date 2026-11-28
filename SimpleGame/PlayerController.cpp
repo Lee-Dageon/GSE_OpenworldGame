@@ -55,7 +55,8 @@ void UpdateMovement(GameState &state, float deltaTime, float dodgeAtFrameStart)
         const float weather=state.weather==3 ? .88f : state.weather==4 ? .93f : 1;
         const float speed=state.horse.mounted ? GameConstants::Horse::Speed :
             (state.sprint ? GameConstants::Player::SprintSpeed : GameConstants::Player::WalkSpeed);
-        advance(input,(dt-rollTime)*speed*slow*weather);
+        const float lightArmor=!state.horse.mounted && !state.sprint && state.equippedArmor==0 ? 1.12f : 1.0f;
+        advance(input,(dt-rollTime)*speed*slow*weather*lightArmor);
     }
     state.moving=state.player.x!=previous.x || state.player.z!=previous.z;
 }
@@ -81,6 +82,7 @@ bool StartDodge(GameState &state)
     state.dodge=GameConstants::Player::DodgeDuration;
     state.dodgeCooldown=GameConstants::Player::DodgeCooldown;
     state.attack=0; state.attackPending=false;
+    state.skillAttack=false;
     return true;
 }
 

@@ -4,6 +4,8 @@
 
 #include "Monster.h"
 #include "PlayerController.h"
+#include "CombatSkills.h"
+#include "RepeatRescueSystem.h"
 #include "HorseSystem.h"
 #include "QuestSystem.h"
 #include "CraftingSystem.h"
@@ -31,6 +33,7 @@ GameManager::GameManager(GameState &state) : m_State(state) {}
 
 void GameManager::BeginFrame(float deltaTime)
 {
+    CombatSkills::Update(m_State,deltaTime);
     m_State.time += deltaTime;
     m_State.endingTime = std::max(0.0f, m_State.endingTime-deltaTime);
     m_State.dodge = std::max(0.0f, m_State.dodge - deltaTime);
@@ -244,6 +247,7 @@ void GameManager::UpdateGame(float deltaTime)
     if (WeaponMotion::Release(m_State.weaponStyle,m_State.attack,m_State.attackPending)) ResolveAttack();
     UpdateNpcs(deltaTime);
     StorySystem::Update(m_State,deltaTime);
+    RepeatRescueSystem::Update(m_State,deltaTime);
     BossIntro::TryStartVisible(m_State);
     if (BossIntro::Active(m_State)) { m_State.moving = false; return; }
     for (AnimalState &animal : m_State.animals)
@@ -278,6 +282,7 @@ void GameManager::UpdateGame(float deltaTime)
         m_State.playerSlowTime = 0;
         m_State.attack = 0; m_State.attackPending = false; m_State.dodge=0;
         m_State.horse = {};
+        m_State.skillAttack = false;
         ShowMessage(L"구조대의 도움으로 마을에 돌아왔습니다.");
     }
 }
@@ -382,11 +387,23 @@ void GameManager::HandleCommand(GameCommand command)
         ShowMessage(HorseSystem::Call(m_State));
         return;
     }
+    if (command == GameCommand::UseSkill)
+    {
+        if (!CombatSkills::Ready(m_State)) { ShowMessage(L"기술은 재사용 대기나 다른 행동이 끝난 뒤 U로 사용하세요."); return; }
+        HorseSystem::Dismount(m_State);
+        if (CombatSkills::Start(m_State))
+        {
+            ShowMessage(CombatSkills::Name(m_State.weaponStyle));
+            if (WeaponMotion::Release(m_State.weaponStyle,m_State.attack,m_State.attackPending)) ResolveAttack();
+        }
+        return;
+    }
     if (command == GameCommand::Attack || command == GameCommand::Dodge || command == GameCommand::Interact)
         HorseSystem::Dismount(m_State);
     if (command == GameCommand::Interact)
     {
         if (m_State.attackPending || m_State.dodge>0) return;
+        if (const auto *message=RepeatRescueSystem::Interact(m_State)) { ShowMessage(message); return; }
         if (const auto *message=JourneySystem::Interact(m_State)) { ShowMessage(message); return; }
         if (const auto *message=AdventureEvents::Interact(m_State)) { ShowMessage(message); return; }
         if (const auto *message=RegionSystem::Interact(m_State)) { ShowMessage(message); return; }
@@ -478,6 +495,7 @@ void GameManager::HandleCommand(GameCommand command)
     }
     if (command == GameCommand::Attack && m_State.attack <= 0.0f && !m_State.attackPending && m_State.dodge<=0)
     {
+        m_State.skillAttack=false;
         m_State.attack = WeaponMotion::Duration(m_State.weaponStyle);
         m_State.attackPending = true;
         if (WeaponMotion::Release(m_State.weaponStyle,m_State.attack,m_State.attackPending)) ResolveAttack();
@@ -486,10 +504,14 @@ void GameManager::HandleCommand(GameCommand command)
 
 void GameManager::ResolveAttack()
 {
+    const bool skill=m_State.skillAttack;
+    m_State.skillAttack=false;
+    const int power=std::max(GameConstants::Player::MinimumDamage,
+        m_State.attackPower/GameConstants::Player::DamageDivisor)*(skill ? 2 : 1);
     const bool activeMonster = (m_State.quest == QuestStage::Hunt || StorySystem::IsHunting(m_State)) &&
         m_State.monster.health > 0;
     const float mx=m_State.monster.position.x-m_State.player.x, mz=m_State.monster.position.z-m_State.player.z;
-    const float reach=m_State.weaponStyle==0 ? GameConstants::World::AnimalHitRange : InventoryActions::Range(m_State);
+    const float reach=(m_State.weaponStyle==0 ? GameConstants::World::AnimalHitRange : InventoryActions::Range(m_State))*(skill ? 1.5f : 1.0f);
     if (m_State.weaponStyle==2)
     {
         const float length=std::sqrt(m_State.facing.x*m_State.facing.x+m_State.facing.z*m_State.facing.z);
@@ -499,9 +521,9 @@ void GameManager::ResolveAttack()
     }
     if (AdventureEvents::HitFestival(m_State,reach)) return;
     Vec2 extraPosition = {}; int extraDamage=0;
-    if (JourneySystem::Attack(m_State,reach,std::max(1,m_State.attackPower/GameConstants::Player::DamageDivisor),extraPosition,extraDamage) ||
-        RegionSystem::Attack(m_State,reach,std::max(1,m_State.attackPower/GameConstants::Player::DamageDivisor),extraPosition,extraDamage) ||
-        AdventureEvents::AttackRaid(m_State,reach,std::max(1,m_State.attackPower/GameConstants::Player::DamageDivisor),extraPosition,extraDamage))
+    if (JourneySystem::Attack(m_State,reach,power,extraPosition,extraDamage) ||
+        RegionSystem::Attack(m_State,reach,power,extraPosition,extraDamage) ||
+        AdventureEvents::AttackRaid(m_State,reach,power,extraPosition,extraDamage))
     {
         RecordHit(extraPosition,extraDamage);
         if (m_State.weaponStyle==2) { m_State.arrowTime=.3f; m_State.arrowFrom=m_State.player; m_State.arrowTo=extraPosition; }
@@ -529,8 +551,8 @@ void GameManager::ResolveAttack()
         auto &field=m_State.fieldMonsters[fieldIndex];
         const int before=field.monster.health;
         const float range=field.monster.definition.hitRange;
-        if (m_State.weaponStyle!=0) field.monster.definition.hitRange=reach;
-        MonsterSystem::Hit(field.monster,m_State.player,std::max(1,m_State.attackPower/GameConstants::Player::DamageDivisor));
+        if (m_State.weaponStyle!=0 || skill) field.monster.definition.hitRange=reach;
+        MonsterSystem::Hit(field.monster,m_State.player,power);
         field.monster.definition.hitRange=range;
         RecordHit(field.monster.position,before-field.monster.health);
         LivingWorld::RewardKill(m_State,field);
@@ -542,7 +564,7 @@ void GameManager::ResolveAttack()
         auto &animal=m_State.animals[animalIndex];
         if (!WorldLayout::ClearLine(m_State.player,animal.position)) return;
         const int damage=WildlifeSystem::Hit(animal,m_State.player,
-            std::max(GameConstants::Player::MinimumDamage,m_State.attackPower/GameConstants::Player::DamageDivisor));
+            power);
         if (damage==0) return;
         RecordHit(animal.position,damage);
         if (m_State.weaponStyle==2) { m_State.arrowTime=.3f; m_State.arrowFrom=m_State.player; m_State.arrowTo=animal.position; }
@@ -555,8 +577,8 @@ void GameManager::ResolveAttack()
     if (!WorldLayout::ClearLine(m_State.player,m_State.monster.position)) return;
     const int healthBefore = m_State.monster.health;
     const float originalRange=m_State.monster.definition.hitRange;
-    if (m_State.weaponStyle!=0) m_State.monster.definition.hitRange=InventoryActions::Range(m_State);
-    const MonsterHitResult result = MonsterSystem::Hit(m_State.monster, m_State.player, std::max(GameConstants::Player::MinimumDamage, m_State.attackPower / GameConstants::Player::DamageDivisor));
+    if (m_State.weaponStyle!=0 || skill) m_State.monster.definition.hitRange=reach;
+    const MonsterHitResult result = MonsterSystem::Hit(m_State.monster, m_State.player, power);
     m_State.monster.definition.hitRange=originalRange;
     if (result.hit && m_State.weaponStyle==2) { m_State.arrowTime=.3f; m_State.arrowFrom=m_State.player; m_State.arrowTo=m_State.monster.position; }
     const int damage = healthBefore - m_State.monster.health;
@@ -581,6 +603,7 @@ void GameManager::ResolveAttack()
 
 const wchar_t *GameManager::GetHint() const
 {
+    if (const auto *hint=RepeatRescueSystem::Hint(m_State)) return hint;
     if (const auto *hint=JourneySystem::Hint(m_State)) return hint;
     for (const auto &entry:m_State.regions)
         if (m_State.player.x>=entry.second.minX && m_State.player.x<=entry.second.maxX &&

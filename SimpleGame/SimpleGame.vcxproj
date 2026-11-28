@@ -185,6 +185,8 @@
     <ClInclude Include="InventoryActions.h" />
     <ClInclude Include="WeaponMotion.h" />
     <ClInclude Include="JourneySystem.h" />
+    <ClInclude Include="CombatSkills.h" />
+    <ClInclude Include="RepeatRescueSystem.h" />
     <ClInclude Include="RollAnimation.h" />
     <ClInclude Include="Navigation.h" />
     <ClInclude Include="LivingWorld.h" />

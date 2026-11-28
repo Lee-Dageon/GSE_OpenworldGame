@@ -126,6 +126,7 @@ struct GameState
     int inventorySelection = 0, inventorySort = 0;
     int equippedWeapon = -1, equippedArmor = -1, weaponStyle = 0;
     bool attackPending = false;
+    bool skillAttack = false;
     bool spearCrafted = false, bowCrafted = false;
     std::vector<FieldMonster> fieldMonsters;
     std::array<EscortState,2> escorts = {};
@@ -136,6 +137,7 @@ struct GameState
     int coins=0, festivalClaimDay=-1, regionVisits=0, nextBaseUpgrade=0;
     Vec2 companion = {};
     NavigationRoute companionRoute;
+    NavigationRoute repeatRescueRoute;
     float dodgeCooldown=0;
     Vec2 dodgeDirection={.70710678f,.70710678f};
     bool journalOpen=false, prologueSeen=false;

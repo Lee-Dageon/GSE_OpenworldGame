@@ -103,6 +103,18 @@ inline const wchar_t *StartRaid(GameState &s)
 }
 inline void Update(GameState &s,float dt)
 {
+    const auto frost=s.regionProgress.find("frost_reach");
+    if (frost!=s.regionProgress.end() && frost->second.finished && InventoryActions::AtStorage(s) && s.worldEventStage==0)
+    {
+        auto &returnEvent=s.regionProgress["journey_routes"].objects["frost_return"];
+        if (!returnEvent.collected)
+        {
+            returnEvent.collected=true;
+            StartRaid(s);
+            s.message=L"고원 조사 후속 사건: 이동한 짐승들이 마을로 접근합니다. 10초 뒤 습격에 대비하세요.";
+            s.messageTime=7;
+        }
+    }
     if (!s.worldEventStage && LivingWorld::Day(s)/3>s.worldEventCompleted) StartRaid(s);
     if (s.worldEventStage==0 || s.worldEventStage==3) return;
     s.worldEventTime+=dt;

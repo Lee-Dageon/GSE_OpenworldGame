@@ -16,6 +16,7 @@
 #include "StorySystem.h"
 #include "BossIntro.h"
 #include "LivingWorld.h"
+#include "CombatSkills.h"
 #include "PrologueSystem.h"
 #include "RegionSystem.h"
 
@@ -136,7 +137,7 @@ void DrawJournal()
         std::to_wstring(s.baseLevels[1])+L"/"+std::to_wstring(s.baseLevels[2])+L"/"+std::to_wstring(s.baseLevels[3]));
     line(-98,L"1 의뢰 · 2 보고 · 3 수확 · 4 축제/교역 · Shift+4 재연",.48f);
     line(-125,L"5 휴식 · 6 흔적 추적 · 7 변종 조사 · 8 방어 사건 재연",.50f);
-    line(-151,L"9 분실 장비 회수 · G 거점 · J/ESC 닫기",.48f);
+    line(-151,L"9 분실 장비 회수 · G 거점 · J/ESC 닫기 · 구조: 남쪽 (76,-58)",.42f);
     line(-179,L"가방 B/V 보관 T/Y 장비 F 창/활 · K 저장 L 복원",.48f);
     if (s.messageTime>0) line(-215,s.message.substr(0,45),.5f);
 }
@@ -259,6 +260,7 @@ void RenderScene()
     uiState.maxHealth = g_GameState.maxHealth;
     uiState.messageTime = g_GameState.messageTime;
     uiState.attackTime = g_GameState.attack;
+    uiState.skillCooldown = CombatSkills::Cooldown(g_GameState);
     uiState.dodgeTime = g_GameState.dodge;
     uiState.dodgeCooldown = g_GameState.dodgeCooldown;
     uiState.player = g_GameState.player;
@@ -297,6 +299,13 @@ void RenderScene()
         const auto *goal=progress==g_GameState.regionProgress.end() ? nullptr : RegionSystem::Goal(r,progress->second);
         if (goal) { uiState.objective=r.name+L" · "+goal->objective; uiState.objectiveTarget=RegionSystem::Target(r,*goal); }
         else for (const auto &site:r.sites) if (site.kind==0) { uiState.objective=L"고원 마을지기 유나에게 E 대화"; uiState.objectiveTarget=site.position; }
+    }
+    if (RepeatRescueSystem::Active(g_GameState))
+    {
+        const auto *rescue=RepeatRescueSystem::Find(g_GameState);
+        uiState.objective=L"반복 구조 의뢰 · "+std::wstring(RepeatRescueSystem::Hint(g_GameState));
+        uiState.objectiveTarget=rescue->health==1 ? rescue->position : g_GameState.world.elder;
+        uiState.hasObjectiveTarget=true;
     }
     if (!BossIntro::Active(g_GameState) && g_GameState.prologueTime<0) DrawGameUi(*g_Renderer, uiState);
     if (!BossIntro::Active(g_GameState) && g_GameState.combo > 1 && g_GameState.comboTime > 0)

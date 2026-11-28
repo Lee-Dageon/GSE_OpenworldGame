@@ -7,6 +7,7 @@
 #include "LootTable.h"
 #include "QuestSystem.h"
 #include "StorySystem.h"
+#include "RepeatRescueSystem.h"
 #include <algorithm>
 #include <cmath>
 
@@ -39,6 +40,7 @@ inline void Accept(GameState &s)
     if (!s.contracts[2].active) s.regionVisits=0;
     for (auto &c:s.contracts) if (!c.active) { c.active=true; c.progress=0; }
     if (s.rescuedSurvivors>0 && s.contracts[3].completed==0) Record(s,3,s.rescuedSurvivors);
+    RepeatRescueSystem::Accept(s);
 }
 inline const wchar_t *Report(GameState &s)
 {

@@ -143,6 +143,9 @@ void DrawGameUi(Renderer &renderer, const GameUiState &state)
 
     std::swprintf(text, 100, L"약초 %d    전리품 %d    물약 %d", state.herbs, state.trophies, state.potions);
     label(30*s, state.windowHeight-76*s, text, .53f, .88f, .84f, .69f);
+    std::swprintf(text,100,L"U 무기 기술 · %ls · 대기 %.1f초",
+        state.weaponStyle==2 ? L"집중 사격" : state.weaponStyle==1 ? L"관통 찌르기" : L"강격",state.skillCooldown);
+    label(30*s,state.windowHeight-106*s,text,.43f,.88f,.78f,.52f);
     label(25*s, state.windowHeight-35*s, L"WASD 이동   시프트 달리기   H 말 호출/하차", .44f, .70f, .73f, .66f);
     rect(0, state.windowHeight-6*s, static_cast<float>(state.windowWidth), 6*s, .035f, .03f, .025f, .9f);
     rect(0, state.windowHeight-5*s, state.windowWidth*xp, 3*s, .75f, .56f, .20f, 1);
@@ -292,7 +295,7 @@ static void DrawInventoryPanel(Renderer &renderer, const GameUiState &state)
     }
     rect(24,475,712,1,.18f,.24f,.25f);
     std::wstring status=state.messageTime>0 ? state.message :
-        (state.nearWorkbench ? L"제작하면 자동 장착됩니다." : L"야영지·대장장이·약사에게 가세요.");
+        L"엄니 검: 기술 대기 4초 · 가죽 방어구: 걷기 +12% · 제작은 마을에서";
     const size_t statusLimit = static_cast<size_t>(712*s/(18*std::max(GameConstants::Ui::MinimumFontScale,.65f*s)));
     if (status.size()>statusLimit) status=status.substr(0,statusLimit-1)+L"…";
     text(24,486,status.c_str(),.65f,.74f,.79f,.72f);

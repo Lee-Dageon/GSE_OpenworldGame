@@ -53,6 +53,9 @@ for quest,prefix in [('rescue_traveler','refugee'),('rescue_scout','scout')]:
         point=(start[0]+offset*.1,start[1])
         assert not blocked(point), ('escort route blocked',quest,point)
 spawn=tuple(map(float,by('spawn')[0][1:]))
+repeat_rescue=(76.0,-58.0)
+assert not blocked(repeat_rescue), 'repeat rescue spawn is blocked'
+assert math.dist(repeat_rescue,spawn)>70, 'repeat rescue must require an actual return journey'
 assert math.dist(spawn,targets['ancient_hunt'])>800
 for a,b in [('south_travel','south_tracks'),('forest_travel','forest_tracks'),('sand_travel','sand_records'),
             ('expedition_travel','expedition_records'),('ruin_entrance','ruin_control'),('ruin_control','ancient_hunt')]:

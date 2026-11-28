@@ -33,6 +33,7 @@
 #include "TerrainPropFrames.h"
 #include "DesertAnimalFrames.h"
 #include "WildlifeSystem.h"
+#include "RepeatRescueSystem.h"
 
 #include <algorithm>
 #include <array>
@@ -1374,7 +1375,7 @@ void WorldRenderer::RenderWorld(const GameState &state)
     m_Renderer.SetWorldScale(WorldScale * state.height / 720.0f * BossIntro::Zoom(state));
     DrawGround();
     DrawTerrain();
-    enum class DrawType { House, Tree, Campfire, Npc, Animal, Tracks, Herb, Monster, Player, NoticeBoard, Decoration, Scenery, Investigation, StoryMarker, GatherNode, FieldMonster, Companion, Prologue, RegionalSite, RegionalEnemy, RegionalGather, RaidMonster, EventSite, Horse };
+    enum class DrawType { House, Tree, Campfire, Npc, Animal, Tracks, Herb, Monster, Player, NoticeBoard, Decoration, Scenery, Investigation, StoryMarker, GatherNode, FieldMonster, Companion, Prologue, RegionalSite, RegionalEnemy, RegionalGather, RaidMonster, EventSite, Horse, RepeatRescue };
     struct DrawItem { Vec2 position; DrawType type; int index; };
     std::vector<DrawItem> items;
     std::vector<const RegionSite *> regionalSites;
@@ -1451,6 +1452,8 @@ void WorldRenderer::RenderWorld(const GameState &state)
         if (!state.fieldMonsters[i].collected && WorldStreaming::Active(state,state.fieldMonsters[i].home))
             items.push_back({state.fieldMonsters[i].monster.position,DrawType::FieldMonster,static_cast<int>(i)});
     if (state.baseLevels[3]>0) items.push_back({state.companion,DrawType::Companion,0});
+    if (RepeatRescueSystem::Active(state))
+        items.push_back({RepeatRescueSystem::Find(state)->position,DrawType::RepeatRescue,0});
     if (state.prologueTime>=0)
         items.push_back({{state.player.x+std::max(.8f,6-state.prologueTime),state.player.z+1},DrawType::Prologue,0});
     items.push_back({state.world.tracks, DrawType::Tracks, 0});
@@ -1559,6 +1562,20 @@ void WorldRenderer::RenderWorld(const GameState &state)
         case DrawType::Companion:
             DrawSprite(item.position,2,0,52,78,true);
             break;
+        case DrawType::RepeatRescue:
+        {
+            const auto *rescue=RepeatRescueSystem::Find(state);
+            NpcState npc={}; npc.position=item.position; npc.identity=7;
+            npc.facing={state.player.x-item.position.x,state.player.z-item.position.z};
+            npc.moving=rescue->health==2 && Navigation::Distance(item.position,state.player)>1 &&
+                Navigation::Distance(item.position,state.player)<15 && !RepeatRescueSystem::Threatened(state,item.position);
+            if (!DrawRosterNpc(npc)) DrawSprite(item.position,2,0,52,78,true);
+            DrawQuestGlimmer(item.position,90,state.time);
+            const auto screen=ToScreen(item.position);
+            m_Renderer.DrawLabel(screen.x,screen.z+86,rescue->health==1 ? L"조난자 · E 동행" : L"구조 동행인 · 장로에게 호송",
+                .95f,.85f,.55f,.7f,1,true);
+            break;
+        }
         case DrawType::FieldMonster:
         case DrawType::RegionalEnemy:
         case DrawType::RaidMonster:
