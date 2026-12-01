@@ -34,6 +34,7 @@ GameManager::GameManager(GameState &state) : m_State(state) {}
 void GameManager::BeginFrame(float deltaTime)
 {
     CombatSkills::Update(m_State,deltaTime);
+    RegionalEquipment::RestoreLegacy(m_State);
     m_State.time += deltaTime;
     m_State.endingTime = std::max(0.0f, m_State.endingTime-deltaTime);
     m_State.dodge = std::max(0.0f, m_State.dodge - deltaTime);
@@ -397,6 +398,11 @@ void GameManager::HandleCommand(GameCommand command)
             if (WeaponMotion::Release(m_State.weaponStyle,m_State.attack,m_State.attackPending)) ResolveAttack();
         }
         return;
+    }
+    if (command==GameCommand::ToggleCharm)
+    {
+        if (m_State.attackPending || m_State.attack>0 || m_State.dodge>0) return;
+        ShowMessage(RegionalEquipment::Toggle(m_State)); return;
     }
     if (command == GameCommand::Attack || command == GameCommand::Dodge || command == GameCommand::Interact)
         HorseSystem::Dismount(m_State);

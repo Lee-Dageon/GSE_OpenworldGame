@@ -41,6 +41,7 @@ inline Drops Monster(const MonsterDefinition &monster)
     Drops drops = {};
     drops[static_cast<size_t>(ItemId::BoarHide)] = monster.hideDrop;
     drops[static_cast<size_t>(ItemId::BoarTusk)] = monster.tuskDrop;
+    if (monster.id=="forest_predator") drops[static_cast<size_t>(ItemId::AncientCrystal)]=1;
     if (monster.id == "ancient_guardian" || monster.id == "mutated_guardian" ||
         monster.id == "final_guardian" || monster.id == "valley_variant" || monster.id=="storm_variant")
     {

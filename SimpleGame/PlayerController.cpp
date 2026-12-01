@@ -3,6 +3,7 @@
 #include "PlayerController.h"
 #include "WorldLayout.h"
 #include "RegionSystem.h"
+#include "RegionalEquipment.h"
 
 #include <algorithm>
 #include <cmath>
@@ -52,7 +53,7 @@ void UpdateMovement(GameState &state, float deltaTime, float dodgeAtFrameStart)
     {
         state.facing=input;
         const float slow=!state.horse.mounted && state.playerSlowTime>0 ? GameConstants::Player::HitSlowSpeed : 1.0f;
-        const float weather=state.weather==3 ? .88f : state.weather==4 ? .93f : 1;
+        const float weather=RegionalEquipment::Equipped(state) ? 1 : state.weather==3 ? .88f : state.weather==4 ? .93f : 1;
         const float speed=state.horse.mounted ? GameConstants::Horse::Speed :
             (state.sprint ? GameConstants::Player::SprintSpeed : GameConstants::Player::WalkSpeed);
         const float lightArmor=!state.horse.mounted && !state.sprint && state.equippedArmor==0 ? 1.12f : 1.0f;

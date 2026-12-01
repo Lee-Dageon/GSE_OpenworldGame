@@ -35,7 +35,10 @@ void EnterStep(GameState &state)
         if (step->monsterId == "ancient_guardian") BossIntro::Arm(state);
     }
     if (step->action == GameContent::StoryAction::CraftArmor)
+    {
         state.armorRecipeUnlocked = true;
+        if (step->id=="first_armor") state.regionProgress["journey_routes"].objects["armor_before_border"].collected=true;
+    }
 }
 const wchar_t *Advance(GameState &state)
 {
@@ -112,6 +115,8 @@ bool DebugEnterStep(GameState &state, const std::string &stepId)
         }
         if (previous.action == GameContent::StoryAction::CraftArmor)
         {
+            prepared.inventory.Add(ItemId::BoarHide,std::max(0,2-prepared.inventory.Count(ItemId::BoarHide)));
+            prepared.inventory.Add(ItemId::BoarTusk,std::max(0,1-prepared.inventory.Count(ItemId::BoarTusk)));
             prepared.armorRecipeUnlocked = true;
             prepared.player = prepared.world.elder;
             CraftingSystem::TryCraft(prepared, CraftingSystem::Recipe::HunterArmor);
@@ -121,6 +126,11 @@ bool DebugEnterStep(GameState &state, const std::string &stepId)
     const auto &step = steps[target];
     if (!SetProgressById(prepared, step.chapterId, step.id)) return false;
     EnterStep(prepared);
+    if (step.action==GameContent::StoryAction::CraftArmor)
+    {
+        prepared.inventory.Add(ItemId::BoarHide,std::max(0,2-prepared.inventory.Count(ItemId::BoarHide)));
+        prepared.inventory.Add(ItemId::BoarTusk,std::max(0,1-prepared.inventory.Count(ItemId::BoarTusk)));
+    }
     if (step.action == GameContent::StoryAction::Collect)
     {
         if (target == 0) return false;
@@ -248,10 +258,12 @@ const wchar_t *Choose(GameState &state, int choice)
     if (step->action == GameContent::StoryAction::RouteChoice)
     {
         state.migrationChoice = choice;
+        if (choice==1)
+            for (auto &npc:state.npcs) if (npc.identity>0 && npc.health>0) npc.health=std::max(1.0f,npc.health-10);
         // Opening the route bypasses its hunt/collection pair and rejoins the investigation.
         if (choice == 2) state.storyStep += 2;
         Advance(state);
-        return choice == 1 ? L"마을 방어를 선택했습니다. 길목의 위협을 사냥하세요. 주민 피해는 막지만 짐승의 희생이 남습니다." :
+        return choice == 1 ? L"마을 방어를 선택했습니다. 방어 준비 중 주민 일부가 다쳤습니다. 길목의 위협을 사냥하고 부상자를 치료하세요." :
             L"이동로를 열었습니다. 주민과 짐승을 대피시켜 양쪽 피해를 줄였습니다. 생태 장치를 조사하세요.";
     }
     if (step->action != GameContent::StoryAction::FinalChoice) return nullptr;
@@ -267,6 +279,18 @@ void Update(GameState &state,float deltaTime)
 {
     const auto *step = Current(state);
     if (!step) return;
+    if (step->id=="first_armor" && state.hunterArmorCrafted)
+    {
+        const auto progress=state.regionProgress.find("journey_routes");
+        const bool reordered=progress!=state.regionProgress.end() && progress->second.objects.count("armor_before_border");
+        if (!reordered)
+        {
+            // Old saves reached first_armor after the giant hunt/report. Do not replay that hunt.
+            SetProgressById(state,"displaced","forest_travel"); EnterStep(state);
+            state.message=L"기존 구조의 방어구 제작을 완료했습니다. 북부 숲 조사를 이어가세요."; state.messageTime=7;
+            return;
+        }
+    }
     if (step->action==GameContent::StoryAction::Rescue)
     {
         auto &escort=state.escorts[step->id=="rescue_scout" ? 1 : 0];

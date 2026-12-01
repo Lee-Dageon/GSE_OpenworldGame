@@ -32,6 +32,7 @@ GameCommand OnKeyDown(GameState &state, unsigned char key, bool shiftHeld)
     {
     case 'h': return repeated ? GameCommand::None : GameCommand::CallHorse;
     case 'u': return repeated ? GameCommand::None : GameCommand::UseSkill;
+    case 'm': return repeated ? GameCommand::None : GameCommand::ToggleCharm;
     case '[': return repeated ? GameCommand::None : GameCommand::SelectPrevious;
     case ']': return repeated ? GameCommand::None : GameCommand::SelectNext;
     case 'o': return repeated ? GameCommand::None : GameCommand::SortInventory;

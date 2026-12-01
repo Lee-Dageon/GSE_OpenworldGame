@@ -1,6 +1,7 @@
 // Run from SimpleGame; link the gameplay modules including StorySystem and GameContent.
 // Source only until the user explicitly requests a build/test run.
 #include "../SimpleGame/GameManager.h"
+#include "../SimpleGame/LootTable.h"
 #include "../SimpleGame/StorySystem.h"
 #include "../SimpleGame/CraftingSystem.h"
 #include "../SimpleGame/GameUI.h"
@@ -469,6 +470,8 @@ int main()
         case GameContent::StoryAction::CraftArmor:
         {
             assert(state.armorRecipeUnlocked);
+            // Armor now precedes the giant: model the field-boar gathering trip, not its future loot.
+            assert(LootTable::Grant(state.inventory,LootTable::Monster(GameContent::Get().monsters.at("forest_boar"))));
             const int hide = state.inventory.Count(ItemId::BoarHide), tusk = state.inventory.Count(ItemId::BoarTusk);
             game.HandleCommand(GameCommand::ToggleInventory);
             game.HandleCommand(GameInput::OnKeyDown(state,'r',false));

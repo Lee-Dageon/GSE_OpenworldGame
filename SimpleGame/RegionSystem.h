@@ -1,6 +1,7 @@
 #pragma once
 #include "RegionContent.h"
 #include "AdventureEvents.h"
+#include "RegionalEquipment.h"
 
 namespace RegionSystem
 {
@@ -84,7 +85,7 @@ inline const wchar_t *Interact(GameState &s)
             {
                 if (s.inventory.Count(ItemId::StormShard)<2 || s.inventory.Count(ItemId::FrostHerb)<2)
                     return L"기후 안정 부적: 폭풍 파편 2 + 서리 약초 2가 필요합니다.";
-                s.inventory.Remove(ItemId::StormShard,2); s.inventory.Remove(ItemId::FrostHerb,2); s.defense+=2;
+                s.inventory.Remove(ItemId::StormShard,2); s.inventory.Remove(ItemId::FrostHerb,2); RegionalEquipment::Grant(s);
                 return Advance(s,r,p,*g);
             }
             if (g->action=="collect")

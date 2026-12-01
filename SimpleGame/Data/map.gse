@@ -28,6 +28,9 @@ field_monster central_patrol mutated_guardian 540 594
 field_monster valley_patrol_01 valley_variant 830 730
 field_monster valley_patrol_02 valley_variant 842 748
 landmark expedition_cart cart -303 269 110 .65
+landmark destroyed_village_house_a ruin 104 225 100 0
+landmark destroyed_village_house_b ruin 117 226 90 0
+landmark destroyed_village_well boulder 112 228 50 0
 landmark expedition_debris log -295 272 90 .4
 landmark ancient_gate ruin -424 360 150 .75
 landmark ancient_console ruin -524 450 110 .6

@@ -33,7 +33,8 @@ ActorPosition Actor::GetWorldPosition() const
         return m_LocalPosition;
 
     const ActorPosition parentPosition = m_Parent->GetWorldPosition();
-    return {parentPosition.x + m_LocalPosition.x, parentPosition.z + m_LocalPosition.z};
+    return {parentPosition.x + m_LocalPosition.x, parentPosition.z + m_LocalPosition.z,
+            parentPosition.y + m_LocalPosition.y};
 }
 
 Actor *Actor::AddChild(std::unique_ptr<Actor> child)

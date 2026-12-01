@@ -124,6 +124,7 @@ void DrawJournal()
     if (!s.journalOpen) return;
     g_Renderer->DrawSolidRect(0,0,620*scale,490*scale,0,.025f,.045f,.06f,.98f);
     line(208,L"모험 일지 · 동시 의뢰와 거점",1);
+    line(181,RegionalEquipment::Equipped(s) ? L"M 기후 부적: 장착 · 방어 +2 · 날씨 둔화 방지" : L"M 기후 부적: 미장착 · 고원에서 제작",.48f);
     for (int i=0;i<5;++i)
     {
         const auto &c=s.contracts[i];
@@ -138,7 +139,7 @@ void DrawJournal()
     line(-98,L"1 의뢰 · 2 보고 · 3 수확 · 4 축제/교역 · Shift+4 재연",.48f);
     line(-125,L"5 휴식 · 6 흔적 추적 · 7 변종 조사 · 8 방어 사건 재연",.50f);
     line(-151,L"9 분실 장비 회수 · G 거점 · J/ESC 닫기 · 구조: 남쪽 (76,-58)",.42f);
-    line(-179,L"가방 B/V 보관 T/Y 장비 F 창/활 · K 저장 L 복원",.48f);
+    line(-179,L"가방 B/V 보관 T/Y 장비 F 창/활 · M 기후 부적 · K/L 저장/복원",.43f);
     if (s.messageTime>0) line(-215,s.message.substr(0,45),.5f);
 }
 

@@ -63,6 +63,8 @@ for r in steps:
                for a in (i*math.pi/4 for i in range(8))), r[1]
 
 fields = [r for r in map_rows if r[0] == "field_monster"]
+story_ids=[r[1] for r in story if r[0]=='step']
+assert story_ids.index('first_armor')<story_ids.index('border_hunt'), 'armor must precede the first giant hunt'
 assert len(fields) >= 19 and len({r[1] for r in fields}) == len(fields)
 assert {'refugee_escort_boar', 'refugee_escort_predator',
         'scout_escort_boar', 'scout_escort_predator'} <= {r[1] for r in fields}

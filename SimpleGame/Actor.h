@@ -8,6 +8,7 @@ struct ActorPosition
 {
     float x = 0.0f;
     float z = 0.0f;
+    float y = 0.0f; // Appended to preserve existing {x,z} aggregate initializers.
 };
 
 // 화면에 배치되는 모든 게임 오브젝트의 공통 Scene Graph 노드입니다.

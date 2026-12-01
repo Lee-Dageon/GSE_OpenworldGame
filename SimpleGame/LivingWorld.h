@@ -8,6 +8,7 @@
 #include "QuestSystem.h"
 #include "StorySystem.h"
 #include "RepeatRescueSystem.h"
+#include "EcologySystem.h"
 #include <algorithm>
 #include <cmath>
 
@@ -140,8 +141,10 @@ inline void Update(GameState &s,float dt)
         { s.companion=s.player; s.companionRoute={}; }
         if (std::hypot(s.companion.x-s.player.x,s.companion.z-s.player.z)>1.5f) Navigation::Move(s.world,s.companion,s.player,dt*3.8f,dt,s.companionRoute);
     }
-    for (auto &field:s.fieldMonsters)
+    for (size_t fieldIndex=0;fieldIndex<s.fieldMonsters.size();++fieldIndex)
     {
+        auto &field=s.fieldMonsters[fieldIndex];
+        EcologySystem::Habitat(s,field,fieldIndex);
         auto &monster=field.monster;
         if (field.collected)
         {
@@ -174,7 +177,14 @@ inline void Update(GameState &s,float dt)
                     }
         }
         const float health=s.health;
-        MonsterSystem::UpdateWorldCombat(monster,s.world,s.player,s.dodge,dt,s.health,s.defense);
+        if (std::hypot(s.player.x-monster.position.x,s.player.z-monster.position.z)>12)
+        {
+            const auto *rival=EcologySystem::Rival(s,field);
+            if (rival) Approach(s.world,monster.position,rival->monster.position,dt*monster.definition.speed);
+            else if (std::hypot(monster.position.x-field.home.x,monster.position.z-field.home.z)>1)
+                Approach(s.world,monster.position,field.home,dt*monster.definition.speed);
+        }
+        else MonsterSystem::UpdateWorldCombat(monster,s.world,s.player,s.dodge,dt,s.health,s.defense);
         if (s.health<health) { s.playerHitTime=.3f; s.playerSlowTime=.5f; }
         const float territory=std::hypot(monster.position.x-field.home.x,monster.position.z-field.home.z);
         if (territory>18 || (s.migrationChoice==2 && territory>8)) Approach(s.world,monster.position,field.home,dt*2);

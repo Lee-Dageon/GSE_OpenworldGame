@@ -40,6 +40,7 @@ inline const std::vector<Site> &Sites()
         Vec2 from=content.map.world.elder;
         for (const auto &step:content.story.steps)
         {
+            const std::string routeId=step.id=="border_hunt" ? "border_hunt_equipped" : step.id;
             const Vec2 to=step.position;
             const float length=std::hypot(to.x-from.x,to.z-from.z);
             if (length>=70)
@@ -54,20 +55,20 @@ inline const std::vector<Site> &Sites()
                     const int kind=i==0 ? 0 : 1+(i-1)%4;
                     Vec2 end={from.x+(to.x-from.x)*std::min(.95f,t+.18f),from.z+(to.z-from.z)*std::min(.95f,t+.18f)};
                     if (!Place(content.map.world,end)) continue;
-                    result.push_back({step.id+"_road_"+std::to_string(i),p,end,kind,step.objective});
+                    result.push_back({routeId+"_road_"+std::to_string(i),p,end,kind,step.objective});
                     if (kind==3)
                     {
                         Vec2 traveler={p.x-7,p.z-5};
-                        if (Place(content.map.world,traveler)) result.push_back({step.id+"_traveler_"+std::to_string(i),traveler,p,6,step.objective});
+                        if (Place(content.map.world,traveler)) result.push_back({routeId+"_traveler_"+std::to_string(i),traveler,p,6,step.objective});
                     }
                     if (kind==0)
                     {
                         Vec2 treasure={p.x+7,p.z+5};
-                        if (Place(content.map.world,treasure)) result.push_back({step.id+"_cache_"+std::to_string(i),treasure,p,1,step.objective});
+                        if (Place(content.map.world,treasure)) result.push_back({routeId+"_cache_"+std::to_string(i),treasure,p,1,step.objective});
                     }
                 }
                 Vec2 camp={from.x+(to.x-from.x)*.9f,from.z+(to.z-from.z)*.9f};
-                if (Place(content.map.world,camp)) result.push_back({step.id+"_camp",camp,to,5,step.objective});
+                if (Place(content.map.world,camp)) result.push_back({routeId+"_camp",camp,to,5,step.objective});
             }
             from=to;
         }

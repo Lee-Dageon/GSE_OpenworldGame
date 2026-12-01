@@ -42,7 +42,7 @@ const wchar_t *TryCraft(GameState &state, Recipe recipe)
     if (recipe == Recipe::HunterArmor)
     {
         if (state.hunterArmorCrafted) return UpgradeEquipment(state, false);
-        if (!state.armorRecipeUnlocked) return L"첫 본 이야기 사냥을 보고하면 방어구 제작법을 배웁니다.";
+        if (!state.armorRecipeUnlocked) return L"장로의 본 이야기에서 남쪽 흔적을 조사하면 첫 거대 사냥 전에 방어구 제작법을 배웁니다.";
         if (state.inventory.Count(ItemId::BoarHide) < 2 || state.inventory.Count(ItemId::BoarTusk) < 1)
             return L"가죽 방어구 제작에는 가죽 2개와 이빨 1개가 필요합니다.";
         state.inventory.Remove(ItemId::BoarHide,2);

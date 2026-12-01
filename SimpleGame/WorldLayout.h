@@ -1,5 +1,6 @@
 #pragma once
 #include "GameContent.h"
+#include "Actor.h"
 
 // Rendering and movement read the same immutable, validated map.
 namespace WorldLayout
@@ -16,6 +17,15 @@ inline float GroundHeight(Vec2 position)
     return height;
 }
 inline bool IsBlocked(Vec2 position) { return GameContent::IsBlocked(GameContent::Get().map, position); }
+inline ActorPosition WorldPosition(Vec2 position)
+{
+    return {position.x,position.z,GroundHeight(position)};
+}
+inline Vec2 Project(ActorPosition point,ActorPosition camera,float tileWidth=64,float tileHeight=32)
+{
+    const float x=point.x-camera.x,z=point.z-camera.z;
+    return {(x-z)*tileWidth*.5f,(x+z)*tileHeight*.5f+(point.y-camera.y)*TerrainGeometry::HeightPixels};
+}
 inline bool CanMove(const WorldState &world,Vec2 from,Vec2 to,float radius=.18f)
 {
     if (to.x-radius<world.minimumCoordinate || to.z-radius<world.minimumCoordinate ||

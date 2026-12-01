@@ -421,11 +421,9 @@ void WorldRenderer::EndFrame(float time)
 Vec2 WorldRenderer::ToScreen(Vec2 position) const
 {
     const Vec2 focus = BossIntro::Focus(*m_State);
-    const float x = position.x - focus.x;
-    const float z = position.z - focus.z;
-    return {(x - z) * TileWidth * .5f, (x + z) * TileHeight * .5f +
-        (WorldLayout::GroundHeight(position)-WorldLayout::GroundHeight(focus))*TerrainGeometry::HeightPixels -
-        BossIntro::FootOffset(*m_State) / BossIntro::Zoom(*m_State)};
+    Vec2 screen=WorldLayout::Project(WorldLayout::WorldPosition(position),WorldLayout::WorldPosition(focus),TileWidth,TileHeight);
+    screen.z-=BossIntro::FootOffset(*m_State)/BossIntro::Zoom(*m_State);
+    return screen;
 }
 
 void WorldRenderer::DrawRect(Vec2 position, float width, float height, float rotation, float red, float green,
