@@ -22,7 +22,7 @@ inline void LoseEquipment(GameState &s)
 inline void Finish(GameState &s)
 {
     LoseEquipment(s); s.prologueTime=-1; s.prologueSeen=true; s.player=s.world.spawn; s.moving=false;
-    s.message=L"습격으로 철 장비를 잃었습니다. 미라 장로에게 E · 엔딩 뒤 J/9로 회수"; s.messageTime=7;
+    s.message=L"탐험대 신참 사냥꾼은 습격으로 철 장비를 잃고 야영지에 도착했습니다. 미라 장로에게 E · 엔딩 뒤 J/9로 회수"; s.messageTime=7;
 }
 inline const wchar_t *Recover(GameState &s)
 {

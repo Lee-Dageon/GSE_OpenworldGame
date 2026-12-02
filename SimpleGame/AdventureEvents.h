@@ -75,6 +75,7 @@ inline const wchar_t *Interact(GameState &s)
     if (s.trackingActive && s.trackingStep<3 &&
         std::hypot(s.player.x-TrackSites[s.trackingStep].x,s.player.z-TrackSites[s.trackingStep].z)<2)
     {
+        AdventureHistory::Discover(s,"tracking_"+std::to_string(s.trackingStep),TrackSites[s.trackingStep]);
         ++s.trackingStep;
         return s.trackingStep==3 ? L"흔적을 끝까지 추적했습니다. 장로 옆 J/2로 보고하세요." :
             s.trackingStep==1 ? L"숲 야영지 (110,220)로 흔적이 이어집니다." : L"유적 신호석 (180,430)에서 마지막 흔적을 확인하세요.";
@@ -156,7 +157,10 @@ inline bool AttackRaid(GameState &s,float range,int power,Vec2 &where,int &damag
     const int health=target->monster.health; MonsterSystem::Hit(target->monster,s.player,power); target->monster.definition.hitRange=old;
     where=target->monster.position; damage=health-target->monster.health;
     if (target->monster.health==0 && !target->rewardGranted)
-    { target->rewardGranted=true; ++s.worldEventKills; LivingWorld::Record(s,4); }
+    {
+        target->rewardGranted=true; ++s.worldEventKills; LivingWorld::Record(s,4);
+        AdventureHistory::Hunt(s,target->monster.definition.id,target->monster.position);
+    }
     return true;
 }
 }

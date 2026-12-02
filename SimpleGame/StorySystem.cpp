@@ -7,6 +7,7 @@
 #include "WorldLayout.h"
 #include "Navigation.h"
 #include "AdventureEvents.h"
+#include "AdventureHistory.h"
 
 namespace
 {
@@ -219,6 +220,7 @@ const wchar_t *Interact(GameState &state)
     {
         if (!LootTable::Grant(state.inventory, LootTable::Monster(state.monster.definition)))
             return L"재료 보관 한도에 도달했습니다. 전리품은 남아 있습니다.";
+        AdventureHistory::Discover(state,step->id,state.monster.position);
         ++state.completedHunts;
         AdventureEvents::Inspect(state,"story/"+step->id,state.monster.definition.id);
         return Advance(state);
@@ -228,9 +230,18 @@ const wchar_t *Interact(GameState &state)
         && Near(state.player,step->position,step->radius))
     {
         if (step->id == "ruin_control") state.ruinDeviceDisabled = true;
+        if (step->action==GameContent::StoryAction::Investigate)
+            AdventureHistory::Discover(state,step->id,step->position);
         if (step->action == GameContent::StoryAction::Rescue)
         {
             auto &escort=state.escorts[step->id=="rescue_scout" ? 1 : 0];
+            if (!escort.following && step->id=="rescue_scout")
+            {
+                if (state.inventory.Count(ItemId::Herb)>0) state.inventory.Remove(ItemId::Herb);
+                else if (state.inventory.Count(ItemId::Potion)>0) state.inventory.Remove(ItemId::Potion);
+                else return L"부상자 응급 처치에 약초 또는 회복 물약 1개가 필요합니다. 치료 후 호송을 시작합니다.";
+                AdventureHistory::Discover(state,"treated_scout",step->position);
+            }
             if (!escort.following) { escort.position=step->position; escort.following=true; }
             return L"동쪽 60단위 안전 표식까지 호송하세요. 길목에 멧돼지와 포식자가 있습니다. 위협이 가까우면 동행인이 멈춥니다.";
         }

@@ -162,7 +162,7 @@ GameContent::MapDefinition ReadMap(const std::string &path)
             else if (tag == "landmark")
             {
                 GameContent::Scenery item; item.id = id; const std::string kind = reader.Id(row);
-                const std::array<std::string,7> kinds = {{"boulder","bush","log","fence","cart","ruin","pine"}};
+                const std::array<std::string,8> kinds = {{"boulder","bush","log","fence","cart","ruin","pine","signal_gun"}};
                 const auto found = std::find(kinds.begin(), kinds.end(), kind);
                 reader.Require(found != kinds.end(), "unknown landmark kind");
                 item.kind = static_cast<GameContent::SceneryKind>(found-kinds.begin());

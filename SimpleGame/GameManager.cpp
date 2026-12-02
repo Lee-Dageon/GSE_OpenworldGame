@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "GameConstants.h"
+#include "AdventureHistory.h"
 #include "GameManager.h"
 
 #include "Monster.h"
@@ -30,6 +31,21 @@
 #include <cmath>
 
 GameManager::GameManager(GameState &state) : m_State(state) {}
+
+void GameManager::UpdateElapsed(float elapsedTime)
+{
+    if (!std::isfinite(elapsedTime) || elapsedTime<0) return;
+    if (m_State.inventoryOpen || m_State.journalOpen) { m_SimulationDebt=0; return; }
+    m_SimulationDebt+=elapsedTime;
+    // Bound work per rendered frame without discarding a slow frame's elapsed time.
+    for (int step=0;step<32 && m_SimulationDebt>.000001;++step)
+    {
+        const float dt=static_cast<float>(std::min(m_SimulationDebt,static_cast<double>(GameConstants::Timing::MaxDeltaTime)));
+        m_SimulationDebt=std::max(0.0,m_SimulationDebt-dt);
+        UpdateGame(dt);
+        if (m_State.inventoryOpen || m_State.journalOpen) { m_SimulationDebt=0; break; }
+    }
+}
 
 void GameManager::BeginFrame(float deltaTime)
 {
@@ -286,10 +302,13 @@ void GameManager::UpdateGame(float deltaTime)
         m_State.skillAttack = false;
         ShowMessage(L"구조대의 도움으로 마을에 돌아왔습니다.");
     }
+    WorldStreaming::Update(m_State);
 }
 
 void GameManager::HandleCommand(GameCommand command)
 {
+    if (command==GameCommand::LoadProgress || command==GameCommand::ToggleInventory || command==GameCommand::Journal)
+        m_SimulationDebt=0;
     if (m_State.prologueTime>=0) return;
     if (BossIntro::Active(m_State)) return;
     if (command == GameCommand::ToggleInventory)
@@ -575,7 +594,10 @@ void GameManager::ResolveAttack()
         RecordHit(animal.position,damage);
         if (m_State.weaponStyle==2) { m_State.arrowTime=.3f; m_State.arrowFrom=m_State.player; m_State.arrowTo=animal.position; }
         if (animal.health==0)
-        { animal.deathTime = 0; QuestSystem::AddExperience(m_State,GameConstants::World::AnimalExperience); LivingWorld::Record(m_State,0); ShowMessage(L"동물을 사냥했습니다. E로 전리품을 수집하세요."); }
+        {
+            AdventureHistory::Hunt(m_State,"animal_"+std::to_string(animal.column),animal.position);
+            animal.deathTime = 0; QuestSystem::AddExperience(m_State,GameConstants::World::AnimalExperience); LivingWorld::Record(m_State,0); ShowMessage(L"동물을 사냥했습니다. E로 전리품을 수집하세요.");
+        }
         return;
     }
     if (m_State.quest != QuestStage::Hunt && !StorySystem::IsHunting(m_State))
@@ -594,6 +616,7 @@ void GameManager::ResolveAttack()
     }
     if (!result.defeated)
         return;
+    AdventureHistory::Hunt(m_State,m_State.monster.definition.id,m_State.monster.position);
     LivingWorld::Record(m_State,0);
     if (m_State.monster.definition.id == "ancient_guardian") BossIntro::StartDefeat(m_State);
     if (StorySystem::IsHunting(m_State))

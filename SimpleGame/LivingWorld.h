@@ -9,6 +9,7 @@
 #include "StorySystem.h"
 #include "RepeatRescueSystem.h"
 #include "EcologySystem.h"
+#include "AdventureHistory.h"
 #include <algorithm>
 #include <cmath>
 
@@ -104,6 +105,7 @@ inline void RewardKill(GameState &s,FieldMonster &field)
 {
     if (field.monster.health>0 || field.rewardGranted) return;
     field.rewardGranted=true;
+    AdventureHistory::Hunt(s,field.monster.definition.id,field.monster.position);
     QuestSystem::AddExperience(s,field.monster.definition.experience);
     Record(s,0);
     if (std::hypot(field.home.x-s.world.elder.x,field.home.z-s.world.elder.z)<40) Record(s,4);
@@ -133,7 +135,11 @@ inline void Update(GameState &s,float dt)
     {
         const auto &r=regions[i];
         if (s.player.x>=r.minimumX && s.player.x<=r.maximumX && s.player.z>=r.minimumZ && s.player.z<=r.maximumZ &&
-            !(s.regionVisits & (1<<i))) { s.regionVisits|=1<<i; Record(s,2); }
+            !(s.regionVisits & (1<<i)))
+        {
+            s.regionVisits|=1<<i; Record(s,2);
+            AdventureHistory::Discover(s,"region_"+r.id,s.player);
+        }
     }
     if (s.baseLevels[3]>0)
     {
@@ -144,7 +150,7 @@ inline void Update(GameState &s,float dt)
     for (size_t fieldIndex=0;fieldIndex<s.fieldMonsters.size();++fieldIndex)
     {
         auto &field=s.fieldMonsters[fieldIndex];
-        EcologySystem::Habitat(s,field,fieldIndex);
+        EcologySystem::Habitat(s,field,fieldIndex,dt);
         auto &monster=field.monster;
         if (field.collected)
         {
@@ -156,7 +162,7 @@ inline void Update(GameState &s,float dt)
             }
             continue;
         }
-        if (!WorldStreaming::Active(s,field.home)) continue;
+        if (!WorldStreaming::Active(s,monster.position)) continue;
         MonsterSystem::UpdateTimers(monster,dt);
         if (monster.health<=0) continue;
         if (monster.attackCooldown<=0 && std::hypot(s.player.x-monster.position.x,s.player.z-monster.position.z)>5)
@@ -172,7 +178,11 @@ inline void Update(GameState &s,float dt)
                         WorldLayout::ClearLine(monster.position,other.monster.position))
                     {
                         other.monster.health=std::max(0,other.monster.health-3); monster.attackCooldown=2;
-                        if (other.monster.health==0) { other.rewardGranted=true; other.monster.deathTime=.01f; }
+                        if (other.monster.health==0)
+                        {
+                            other.rewardGranted=true; other.monster.deathTime=.01f;
+                            EcologySystem::Claim(s,field,other);
+                        }
                         break;
                     }
         }

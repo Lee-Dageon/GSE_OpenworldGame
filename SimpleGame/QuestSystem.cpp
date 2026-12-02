@@ -2,6 +2,7 @@
 #include "LootTable.h"
 #include "QuestSystem.h"
 #include "GameContent.h"
+#include "AdventureHistory.h"
 
 #include <cmath>
 #include <algorithm>
@@ -66,6 +67,7 @@ InteractionResult TryInteract(GameState &state, Vec2 elder, Vec2 tracks, Vec2 he
     }
     if (state.quest == QuestStage::Tracks && distance(state.player, tracks) < 1.3f)
     {
+        AdventureHistory::Discover(state,"tutorial_tracks",tracks);
         state.quest = GameContent::Step(state.quest).next;
         return InteractionResult::TracksInvestigated;
     }

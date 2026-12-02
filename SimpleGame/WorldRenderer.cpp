@@ -1395,13 +1395,13 @@ void WorldRenderer::RenderWorld(const GameState &state)
     if (state.festivalStage==2)
         for (int i=0;i<3;++i) items.push_back({AdventureEvents::LanternSites[i],DrawType::EventSite,i+1});
     if (state.festivalStage==3) items.push_back({AdventureEvents::FestivalTarget(),DrawType::EventSite,4});
-    for (int index = 0; index < static_cast<int>(Map().houses.size()); ++index)
+    for (int index : WorldStreaming::Indices(state,4))
         items.push_back({Map().houses[index].position, DrawType::House, index});
     items.push_back({Map().noticeBoard, DrawType::NoticeBoard, 0});
-    for (int index = 0; index < static_cast<int>(WorldLayout::Trees().size()); ++index)
+    for (int index : WorldStreaming::Indices(state,5))
         if (Distance(WorldLayout::Trees()[index].position, state.world.lake) > state.world.lakeRadius + .5f)
             items.push_back({WorldLayout::Trees()[index].position, DrawType::Tree, index});
-    for (int index = 0; index < static_cast<int>(WorldLayout::Landmarks().size()); ++index)
+    for (int index : WorldStreaming::Indices(state,6))
         if (Distance(WorldLayout::Landmarks()[index].position, state.world.lake) > state.world.lakeRadius + .5f)
             items.push_back({WorldLayout::Landmarks()[index].position, DrawType::Scenery, index});
     for (const auto &campfire : Map().campfires)
@@ -1442,12 +1442,12 @@ void WorldRenderer::RenderWorld(const GameState &state)
             else if (road > -.35f && seed % 3 == 0)
                 items.push_back({p, DrawType::Decoration, 8 + static_cast<int>(seed % 2)});
         }
-    for (int index = 0; index < static_cast<int>(state.npcs.size()); ++index)
+    for (int index : WorldStreaming::Indices(state,0))
         items.push_back({state.npcs[index].position, DrawType::Npc, index});
-    for (int index = 0; index < static_cast<int>(state.animals.size()); ++index)
+    for (int index : WorldStreaming::Indices(state,1))
         items.push_back({state.animals[index].position, DrawType::Animal, index});
-    for (size_t i=0;i<state.fieldMonsters.size();++i)
-        if (!state.fieldMonsters[i].collected && WorldStreaming::Active(state,state.fieldMonsters[i].home))
+    for (int i : WorldStreaming::Indices(state,3))
+        if (!state.fieldMonsters[i].collected)
             items.push_back({state.fieldMonsters[i].monster.position,DrawType::FieldMonster,static_cast<int>(i)});
     if (state.baseLevels[3]>0) items.push_back({state.companion,DrawType::Companion,0});
     if (RepeatRescueSystem::Active(state))
@@ -1470,7 +1470,7 @@ void WorldRenderer::RenderWorld(const GameState &state)
     items.push_back({state.player, DrawType::Player, 0});
     if (state.horse.visible && !state.horse.mounted)
         items.push_back({state.horse.position, DrawType::Horse, 0});
-    for (size_t index = 0; index < state.gatherNodes.size(); ++index)
+    for (int index : WorldStreaming::Indices(state,2))
     {
         const auto &node = state.gatherNodes[index];
         const auto screen = ToScreen(node.position);
@@ -1683,6 +1683,18 @@ void WorldRenderer::RenderWorld(const GameState &state)
             const auto &landmark = WorldLayout::Landmarks()[item.index];
             const Vec2 screen = ToScreen(item.position);
             DrawShadow(item.position, landmark.height * .45f, 10, landmark.height * .2f);
+            if (landmark.kind==WorldLayout::SceneryKind::SignalGun)
+            {
+                const float size=landmark.height/70;
+                DrawBlock(m_Renderer,screen.x,screen.z+9*size,48*size,10*size,.25f,.14f,.07f);
+                DrawBlock(m_Renderer,screen.x+9*size,screen.z+20*size,38*size,9*size,.27f,.29f,.29f);
+                DrawBlock(m_Renderer,screen.x-9*size,screen.z+22*size,6*size,17*size,.48f,.43f,.28f);
+                DrawBlock(m_Renderer,screen.x-10*size,screen.z,5*size,20*size,.25f,.14f,.07f);
+                DrawBlock(m_Renderer,screen.x+12*size,screen.z,5*size,20*size,.25f,.14f,.07f);
+                if (Distance(state.player,item.position)<5)
+                    m_Renderer.DrawLabel(screen.x,screen.z+42*size,L"기계식 화약 신호총 · 야영지 장비",.88f,.80f,.60f,.6f,1,true);
+                break;
+            }
             if (WorldBiomes::IsDesert(item.position))
             {
                 const int sprite = landmark.id == "ancient_nest" ? 15 : landmark.kind == WorldLayout::SceneryKind::Ruin ?

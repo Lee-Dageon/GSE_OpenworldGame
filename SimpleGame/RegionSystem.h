@@ -80,7 +80,11 @@ inline const wchar_t *Interact(GameState &s)
         }
         if (g && std::hypot(s.player.x-Target(r,*g).x,s.player.z-Target(r,*g).z)<2.4f)
         {
-            if (g->action=="interact" || g->action=="report") return Advance(s,r,p,*g);
+            if (g->action=="interact" || g->action=="report")
+            {
+                AdventureHistory::Discover(s,r.id+"_"+g->id,Target(r,*g));
+                return Advance(s,r,p,*g);
+            }
             if (g->action=="craft")
             {
                 if (s.inventory.Count(ItemId::StormShard)<2 || s.inventory.Count(ItemId::FrostHerb)<2)
@@ -167,6 +171,7 @@ inline bool Attack(GameState &s,float range,int power,Vec2 &where,int &damage)
     if (target->monster.health==0 && !target->rewarded)
     {
         target->rewarded=true; ++progress->kills; QuestSystem::AddExperience(s,target->monster.definition.experience); LivingWorld::Record(s,0);
+        AdventureHistory::Hunt(s,target->monster.definition.id,target->monster.position);
     }
     return true;
 }

@@ -198,6 +198,7 @@
     <ClInclude Include="RegionSystem.h" />
     <ClInclude Include="ExpansionSave.h" />
     <ClInclude Include="AdventureEvents.h" />
+    <ClInclude Include="AdventureHistory.h" />
     <ClInclude Include="PrologueSystem.h" />
     <ClInclude Include="InvestigationSprites.h" />
     <ClInclude Include="BoarDeathFrames.h" />

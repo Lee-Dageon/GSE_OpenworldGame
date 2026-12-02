@@ -119,6 +119,7 @@ inline const wchar_t *Interact(GameState &s)
     for (const auto &site:Sites())
     {
         if (&site!=nearest) continue;
+        AdventureHistory::Discover(s,site.id,site.position);
         auto &o=Record(s,site.id);
         if (site.kind==0) { o.collected=true; return L"작은 발자국과 끌린 자국 · 반짝이는 수레가 샛길에 보입니다. E로 보물을 조사하세요."; }
         if (site.kind==4) { o.collected=true; s.message=L"거대한 발톱과 고대 신호가 다음 목적지를 가리킵니다: "+site.destination; return s.message.c_str(); }
@@ -209,6 +210,7 @@ inline bool Attack(GameState &s,float range,int power,Vec2 &where,int &damage)
         }
     if (!target) return false;
     damage=std::min(target->health,power); target->health-=damage; where=target->position;
+    if (target->health==0) AdventureHistory::Hunt(s,"journey_wildlife",where);
     return true;
 }
 inline const wchar_t *Hint(const GameState &s)

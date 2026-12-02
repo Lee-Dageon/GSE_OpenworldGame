@@ -4,6 +4,7 @@ bounds -900 1400
 spawn 0 -2.5
 lake 45 39 12
 notice_board 2 1.5
+landmark frontier_signal_gun signal_gun 6 -8 70 0
 quest_point elder 0 1.4
 quest_point tracks 70 50
 quest_point herb 130 90

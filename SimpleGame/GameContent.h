@@ -8,7 +8,7 @@ namespace GameContent
 static_assert(static_cast<int>(QuestStage::Complete) == 6, "Update content roles when adding quest stages");
 constexpr int MaxRoadHouses = 32, MaxCampfires = 32;
 constexpr int MaxStoryRegions = 16;
-enum class SceneryKind { Boulder, Bush, Log, Fence, Cart, Ruin, Pine };
+enum class SceneryKind { Boulder, Bush, Log, Fence, Cart, Ruin, Pine, SignalGun };
 struct Placement { std::string id; Vec2 position = {}; };
 struct HouseDefinition
 {

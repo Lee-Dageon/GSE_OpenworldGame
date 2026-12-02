@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "GameConstants.h"
+#include "AdventureHistory.h"
 
 #include <GL/glew.h>
 #include "GlfwSetup.h"
@@ -46,9 +47,9 @@ std::string g_CaptureFilename;
 int g_CaptureFrames = 0;
 GLFWwindow *g_Window = nullptr;
 
-int ElapsedMilliseconds()
+std::uint64_t ElapsedMilliseconds()
 {
-    return static_cast<int>(glfwGetTime() * 1000.0);
+    return static_cast<std::uint64_t>(glfwGetTime() * 1000.0);
 }
 
 void DrawChapterIntro()
@@ -124,6 +125,7 @@ void DrawJournal()
     if (!s.journalOpen) return;
     g_Renderer->DrawSolidRect(0,0,620*scale,490*scale,0,.025f,.045f,.06f,.98f);
     line(208,L"모험 일지 · 동시 의뢰와 거점",1);
+    line(7,L"기존 사냥 보고 "+std::to_wstring(s.completedHunts)+L" · 상세 사냥 "+std::to_wstring(AdventureHistory::TotalHunts(s))+L" · 발견 "+std::to_wstring(AdventureHistory::Discoveries(s)),.40f);
     line(181,RegionalEquipment::Equipped(s) ? L"M 기후 부적: 장착 · 방어 +2 · 날씨 둔화 방지" : L"M 기후 부적: 미장착 · 고원에서 제작",.48f);
     for (int i=0;i<5;++i)
     {
@@ -222,7 +224,7 @@ void DrawBossIntro()
 
 void RenderScene()
 {
-    static int fpsStartTime = ElapsedMilliseconds();
+    static std::uint64_t fpsStartTime = ElapsedMilliseconds();
     static int frameCount = 0;
 
     g_WorldRenderer->BeginFrame(g_GameState.time);
@@ -338,8 +340,8 @@ void RenderScene()
     glfwSwapBuffers(g_Window);
 
     ++frameCount;
-    const int now = ElapsedMilliseconds();
-    const int elapsed = now - fpsStartTime;
+    const auto now = ElapsedMilliseconds();
+    const auto elapsed = now>=fpsStartTime ? now-fpsStartTime : 0;
     if (elapsed >= 1000)
     {
         wchar_t title[80];
@@ -362,11 +364,11 @@ void UpdateFrame()
     g_GameState.keys['a'] = down('A') || down(VK_LEFT);
     g_GameState.keys['d'] = down('D') || down(VK_RIGHT);
     g_GameState.sprint = down(VK_SHIFT);
-    const int now = ElapsedMilliseconds();
-    const float deltaTime = std::min(GameConstants::Timing::MaxDeltaTime, (now - g_GameState.lastTime) / 1000.0f);
+    const auto now = ElapsedMilliseconds();
+    const float deltaTime = now>=g_GameState.lastTime ? static_cast<float>((now-g_GameState.lastTime)/1000.0) : 0;
     g_GameState.lastTime = now;
     const float previousTime = g_GameState.time;
-    g_GameManager.UpdateGame(deltaTime);
+    g_GameManager.UpdateElapsed(deltaTime);
     g_GameManager.UpdateSceneGraph(g_SceneRoot, g_GameState.time - previousTime);
 }
 

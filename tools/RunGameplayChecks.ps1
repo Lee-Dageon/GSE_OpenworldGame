@@ -1,4 +1,4 @@
-param([string[]]$Names = @('OriginalPlanCheck','InitialPlanCheck','JourneyCheck','RollCheck','NavigationCheck','WorldCombatCheck','WeaponMotionCheck','ExpansionCheck','WorldCompletionCheck','EndgameCheck','StoryFlowCheck','GameContentCheck','InventoryCraftingCheck','WorldLayoutCheck','NpcWanderCheck','NpcInteractionCheck','AnimalHuntingCheck','ChatacabraCheck','HudLayoutCheck'))
+param([string[]]$Names = @('CodeAuditCheck','OriginalPlanCheck','InitialPlanCheck','JourneyCheck','RollCheck','NavigationCheck','WorldCombatCheck','WeaponMotionCheck','ExpansionCheck','WorldCompletionCheck','EndgameCheck','StoryFlowCheck','GameContentCheck','InventoryCraftingCheck','WorldLayoutCheck','NpcWanderCheck','NpcInteractionCheck','AnimalHuntingCheck','ChatacabraCheck','HudLayoutCheck'))
 $ErrorActionPreference='Stop'
 $repoRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $outputRoot=Join-Path $repoRoot 'build/gameplay-checks'

@@ -100,7 +100,8 @@ struct LoadedChunk { std::vector<ChunkObject> objects; };
 
 struct GameState
 {
-    int width = 1280, height = 720, lastTime = 0;
+    int width = 1280, height = 720;
+    std::uint64_t lastTime = 0;
     std::array<bool, 256> keys = {};
     bool sprint = false, moving = false;
     Vec2 player = {0.0f, -2.5f}, facing = {0.707f, 0.707f};

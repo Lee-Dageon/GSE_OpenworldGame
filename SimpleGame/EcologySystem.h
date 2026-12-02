@@ -5,7 +5,7 @@
 
 namespace EcologySystem
 {
-inline void Habitat(GameState &s,FieldMonster &field,size_t index)
+inline void Habitat(GameState &s,FieldMonster &field,size_t index,float dt=0)
 {
     const auto &definitions=GameContent::Get().map.encounters;
     if (index>=definitions.size()) return;
@@ -14,6 +14,12 @@ inline void Habitat(GameState &s,FieldMonster &field,size_t index)
     if (key.size()>64) return;
     auto &record=s.regionProgress["journey_routes"].objects[key];
     if (record.collected) field.home=record.position;
+    if (record.rewarded)
+    {
+        record.timer=std::max(0.0f,record.timer-std::max(0.0f,dt));
+        if (record.timer>0) return;
+        record.rewarded=false;
+    }
     if (Navigation::Distance(s.player,field.monster.position)<24) return;
     const Vec2 origin=definition.position;
     const int season=static_cast<int>(s.worldTime/4200)%4;
@@ -23,6 +29,23 @@ inline void Habitat(GameState &s,FieldMonster &field,size_t index)
     const Vec2 target={origin.x+dx,origin.z+dz};
     if (WorldLayout::CanMove(s.world,target,target,.22f) && WorldLayout::CanTravel(s.world,origin,target,.12f))
     { field.home=target; record.position=target; record.collected=true; }
+}
+inline bool Claim(GameState &s,FieldMonster &winner,const FieldMonster &loser)
+{
+    if (winner.monster.health<=0 || loser.monster.health>0 ||
+        !WorldLayout::CanTravel(s.world,winner.monster.position,loser.home,.12f)) return false;
+    const auto &definitions=GameContent::Get().map.encounters;
+    for (size_t i=0;i<s.fieldMonsters.size() && i<definitions.size();++i)
+        if (&s.fieldMonsters[i]==&winner)
+        {
+            const std::string key="eco_"+definitions[i].id;
+            if (key.size()>64) return false;
+            auto &record=s.regionProgress["journey_routes"].objects[key];
+            record.position=winner.home=loser.home;
+            record.collected=record.rewarded=true; record.timer=180;
+            return true;
+        }
+    return false;
 }
 inline const FieldMonster *Rival(const GameState &s,const FieldMonster &field)
 {
