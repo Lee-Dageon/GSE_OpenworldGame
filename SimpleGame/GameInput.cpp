@@ -30,11 +30,12 @@ GameCommand OnKeyDown(GameState &state, unsigned char key, bool shiftHeld)
 
     switch (normalizedKey)
     {
+    case 'n': return repeated ? GameCommand::None : GameCommand::AdventureBook;
     case 'h': return repeated ? GameCommand::None : GameCommand::CallHorse;
     case 'u': return repeated ? GameCommand::None : GameCommand::UseSkill;
     case 'm': return repeated ? GameCommand::None : GameCommand::ToggleCharm;
-    case '[': return repeated ? GameCommand::None : GameCommand::SelectPrevious;
-    case ']': return repeated ? GameCommand::None : GameCommand::SelectNext;
+    case '[': return repeated || state.adventureOpen ? GameCommand::None : GameCommand::SelectPrevious;
+    case ']': return repeated || state.adventureOpen ? GameCommand::None : GameCommand::SelectNext;
     case 'o': return repeated ? GameCommand::None : GameCommand::SortInventory;
     case 'x': return repeated ? GameCommand::None : GameCommand::DiscardItem;
     case 'b': return repeated ? GameCommand::None : GameCommand::DepositItem;
@@ -57,7 +58,7 @@ GameCommand OnKeyDown(GameState &state, unsigned char key, bool shiftHeld)
     case 'k': return repeated ? GameCommand::None : GameCommand::SaveProgress;
     case 'l': return repeated ? GameCommand::None : GameCommand::LoadProgress;
     case 27:
-        return repeated ? GameCommand::None : state.journalOpen ? GameCommand::Journal : (state.inventoryOpen ? GameCommand::ToggleInventory : GameCommand::Quit);
+        return repeated ? GameCommand::None : state.adventureOpen ? GameCommand::AdventureBook : state.journalOpen ? GameCommand::Journal : (state.inventoryOpen ? GameCommand::ToggleInventory : GameCommand::Quit);
     case 'i':
         return repeated ? GameCommand::None : GameCommand::ToggleInventory;
     case 'c':
@@ -90,6 +91,11 @@ GameCommand OnMouseButton(bool isLeftButton, bool isPressed)
 void OnScroll(GameState &state, double verticalOffset)
 {
     if (BossIntro::Active(state) || !std::isfinite(verticalOffset) || verticalOffset == 0) return;
+    if (state.adventureOpen)
+    {
+        state.adventureScroll=std::clamp(state.adventureScroll+(verticalOffset>0 ? -1 : 1),0,40);
+        return;
+    }
     if (state.inventoryOpen)
     {
         const int lastPage = (static_cast<int>(ItemId::Count)-1) / GameConstants::Inventory::ItemsPerPage;

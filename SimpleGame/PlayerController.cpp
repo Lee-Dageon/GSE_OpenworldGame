@@ -73,7 +73,7 @@ bool TryUsePotion(GameState &state)
 
 bool StartDodge(GameState &state)
 {
-    if (state.horse.mounted || state.dodge>0 || state.dodgeCooldown>0 || state.inventoryOpen || state.journalOpen ||
+    if (state.horse.mounted || state.dodge>0 || state.dodgeCooldown>0 || state.inventoryOpen || state.journalOpen || state.adventureOpen ||
         state.lootTime>0 || state.health<=0) return false;
     Vec2 direction=InputDirection(state);
     if (std::hypot(direction.x,direction.z)<.001f) direction=state.facing;

@@ -16,6 +16,7 @@
 #include "DamageFeedback.h"
 #include "NpcSystem.h"
 #include "NpcActivities.h"
+#include "AdventureLife.h"
 #include "LootTable.h"
 #include "BossIntro.h"
 #include "HarvestSystem.h"
@@ -36,7 +37,7 @@ GameManager::GameManager(GameState &state) : m_State(state) {}
 void GameManager::UpdateElapsed(float elapsedTime)
 {
     if (!std::isfinite(elapsedTime) || elapsedTime<0) return;
-    if (m_State.inventoryOpen || m_State.journalOpen) { m_SimulationDebt=0; return; }
+    if (m_State.inventoryOpen || m_State.journalOpen || m_State.adventureOpen) { m_SimulationDebt=0; return; }
     m_SimulationDebt+=elapsedTime;
     // Bound work per rendered frame without discarding a slow frame's elapsed time.
     for (int step=0;step<32 && m_SimulationDebt>.000001;++step)
@@ -44,7 +45,7 @@ void GameManager::UpdateElapsed(float elapsedTime)
         const float dt=static_cast<float>(std::min(m_SimulationDebt,static_cast<double>(GameConstants::Timing::MaxDeltaTime)));
         m_SimulationDebt=std::max(0.0,m_SimulationDebt-dt);
         UpdateGame(dt);
-        if (m_State.inventoryOpen || m_State.journalOpen) { m_SimulationDebt=0; break; }
+        if (m_State.inventoryOpen || m_State.journalOpen || m_State.adventureOpen) { m_SimulationDebt=0; break; }
     }
 }
 
@@ -71,6 +72,7 @@ void GameManager::UpdateNpcs(float deltaTime)
 void GameManager::RecordHit(Vec2 position, int damage)
 {
     if (damage <= 0) return;
+    WeaponMastery::OnHit(m_State,damage);
     m_State.combo = m_State.comboTime > 0 ? m_State.combo + 1 : 1;
     m_State.comboTime = GameConstants::Combo::Window;
     m_State.attackHitTime = DamageFeedback::Duration;
@@ -95,7 +97,7 @@ void GameManager::UpdateGame(float deltaTime)
         }
         return;
     }
-    if (m_State.inventoryOpen || m_State.journalOpen)
+    if (m_State.inventoryOpen || m_State.journalOpen || m_State.adventureOpen)
     {
         m_State.moving = false;
         return;
@@ -119,6 +121,7 @@ void GameManager::UpdateGame(float deltaTime)
     WorldStreaming::Update(m_State);
     m_State.herbRegrowTime = std::max(0.0f, m_State.herbRegrowTime - deltaTime);
     m_State.lootPickupTime = std::max(0.0f, m_State.lootPickupTime - deltaTime);
+    AdventureLife::Update(m_State,deltaTime);
     UpdateNpcs(deltaTime);
     for (auto &animal : m_State.animals)
         WildlifeSystem::Update(animal, m_State, deltaTime);
@@ -229,10 +232,41 @@ void GameManager::UpdateGame(float deltaTime)
 
 void GameManager::HandleCommand(GameCommand command)
 {
-    if (command==GameCommand::LoadProgress || command==GameCommand::ToggleInventory || command==GameCommand::Journal)
+    if (command==GameCommand::LoadProgress || command==GameCommand::ToggleInventory || command==GameCommand::Journal || command==GameCommand::AdventureBook)
         m_SimulationDebt=0;
     if (m_State.prologueTime>=0) return;
     if (BossIntro::Active(m_State)) return;
+    if (command==GameCommand::AdventureBook)
+    {
+        m_State.adventureOpen=!m_State.adventureOpen;
+        m_State.inventoryOpen=m_State.journalOpen=false; m_State.moving=false; return;
+    }
+    if (command==GameCommand::ToggleInventory || command==GameCommand::Journal) m_State.adventureOpen=false;
+    if (m_State.adventureOpen)
+    {
+        if (command==GameCommand::SelectPrevious || command==GameCommand::SelectNext)
+        { m_State.adventurePage=(m_State.adventurePage+(command==GameCommand::SelectNext ? 1 : 2))%3; m_State.adventureScroll=0; }
+        else if (command==GameCommand::SaveProgress || command==GameCommand::LoadProgress)
+            ShowMessage(command==GameCommand::SaveProgress ? SaveGame::Write(m_State) : SaveGame::Read(m_State));
+        else
+        {
+            int option=0;
+            switch (command)
+            {
+            case GameCommand::ChooseFirst: option=1; break;
+            case GameCommand::ChooseSecond: option=2; break;
+            case GameCommand::ChooseThird: option=3; break;
+            case GameCommand::ChooseFourth: option=4; break;
+            case GameCommand::Rest: option=5; break;
+            case GameCommand::ChooseSixth: option=6; break;
+            case GameCommand::ChooseSeventh: option=7; break;
+            case GameCommand::ChooseEighth: option=8; break;
+            default: break;
+            }
+            if (option) { const auto message=AdventureLife::Action(m_State,option); ShowMessage(message.c_str()); }
+        }
+        return;
+    }
     if (command == GameCommand::ToggleInventory)
     {
         m_State.journalOpen=false;
@@ -350,6 +384,7 @@ void GameManager::HandleCommand(GameCommand command)
     if (command == GameCommand::Interact)
     {
         if (m_State.attackPending || m_State.dodge>0) return;
+        if (const auto *message=AdventureLife::Interact(m_State)) { ShowMessage(message); return; }
         if (const auto *message=RepeatRescueSystem::Interact(m_State)) { ShowMessage(message); return; }
         if (const auto *message=JourneySystem::Interact(m_State)) { ShowMessage(message); return; }
         if (const auto *message=AdventureEvents::Interact(m_State)) { ShowMessage(message); return; }
@@ -454,7 +489,7 @@ void GameManager::ResolveAttack()
     const bool skill=m_State.skillAttack;
     m_State.skillAttack=false;
     const int power=std::max(GameConstants::Player::MinimumDamage,
-        m_State.attackPower/GameConstants::Player::DamageDivisor)*(skill ? 2 : 1);
+        m_State.attackPower/GameConstants::Player::DamageDivisor)*(skill ? 2 : 1)+WeaponMastery::Bonus(m_State,skill);
     const bool activeMonster = (m_State.quest == QuestStage::Hunt || StorySystem::IsHunting(m_State)) &&
         m_State.monster.health > 0;
     const float mx=m_State.monster.position.x-m_State.player.x, mz=m_State.monster.position.z-m_State.player.z;
@@ -468,7 +503,8 @@ void GameManager::ResolveAttack()
     }
     if (AdventureEvents::HitFestival(m_State,reach)) return;
     Vec2 extraPosition = {}; int extraDamage=0;
-    if (JourneySystem::Attack(m_State,reach,power,extraPosition,extraDamage) ||
+    if (AdventureLife::Attack(m_State,reach,power,extraPosition,extraDamage) ||
+        JourneySystem::Attack(m_State,reach,power,extraPosition,extraDamage) ||
         RegionSystem::Attack(m_State,reach,power,extraPosition,extraDamage) ||
         AdventureEvents::AttackRaid(m_State,reach,power,extraPosition,extraDamage))
     {
@@ -554,6 +590,7 @@ void GameManager::ResolveAttack()
 
 const wchar_t *GameManager::GetHint() const
 {
+    if (const auto *hint=AdventureLife::Hint(m_State)) return hint;
     if (const auto *hint=RepeatRescueSystem::Hint(m_State)) return hint;
     if (const auto *hint=JourneySystem::Hint(m_State)) return hint;
     for (const auto &entry:m_State.regions)

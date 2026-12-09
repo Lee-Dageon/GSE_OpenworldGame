@@ -2,6 +2,7 @@
 #include "GameContent.h"
 #include "NpcSystem.h"
 #include "NpcActivities.h"
+#include "AdventureLife.h"
 #include "RegionContent.h"
 #include <algorithm>
 #include <chrono>
@@ -91,6 +92,7 @@ inline std::string Snapshot(const GameState &s)
         npcs << ",\"status\":" << Quote(NpcActivities::Status(n))
              << ",\"position\":"; position(npcs,n.position);
         npcs << ",\"disposition\":" << Quote(Text(NpcActivities::PreferenceName(n)))
+             << ",\"friendship\":" << AdventureLife::Count(s,n.identity==1 ? "doran_friendship" : "friendship_"+std::to_string(n.identity))
              << ",\"remaining_seconds\":"; Number(npcs,n.work.remaining);
         npcs << ",\"completed\":{\"mining\":" << n.work.mined << ",\"gathering\":" << n.work.gathered
              << ",\"hunting\":" << n.work.hunted << "},\"coins\":" << n.work.coins << ",\"last_result\":" << Quote(Text(n.work.lastResult))
@@ -127,6 +129,7 @@ inline std::string Snapshot(const GameState &s)
         enemy("field_"+std::to_string(i),s.fieldMonsters[i].monster,s.fieldMonsters[i].collected);
     for (size_t i=0;i<s.eventMonsters.size();++i)
         enemy("event_"+std::to_string(i),s.eventMonsters[i].monster,s.eventMonsters[i].collected);
+    for (const auto &entry:AdventureLife::Enemies(s)) enemy(entry.first,entry.second,false);
 
     // Keep unstreamed residents visible, without pretending their simulation is running.
     static const auto definitions=[] {
@@ -185,7 +188,7 @@ inline std::string Snapshot(const GameState &s)
         << ",\"monsters_alive\":" << monsterAlive << ",\"monsters_unloaded\":" << unloadedMonsters
         << ",\"npcs_working\":" << std::count_if(s.npcs.begin(),s.npcs.end(),[](const NpcState &n){return n.health>0 && n.work.target>=0;})
         << ",\"animals_alive\":" << std::count_if(s.animals.begin(),s.animals.end(),[](const AnimalState &a){return a.health>0 && !a.collected;})
-        << "},\"simulation_paused\":" << (s.inventoryOpen || s.journalOpen || s.prologueTime>=0 || s.bossIntroTime>=0 ? "true" : "false")
+        << "},\"simulation_paused\":" << (s.inventoryOpen || s.journalOpen || s.adventureOpen || s.prologueTime>=0 || s.bossIntroTime>=0 ? "true" : "false")
         << ",\"regions\":[" << regions.str() << "],\"npcs\":[" << npcs.str() << "],\"monsters\":[" << monsters.str() << ']'
         << ",\"animals\":[";
     for (size_t i=0;i<s.animals.size();++i)
@@ -214,7 +217,18 @@ inline std::string Snapshot(const GameState &s)
             << ",\"region\":" << Quote(actor==s.npcs.end() ? "outside" : Region(actor->home))
             << ",\"message\":" << Quote(Text(event.message)) << '}';
     }
-    out << "]}";
+    out << "],\"adventure\":{\"book_open\":" << (s.adventureOpen ? "true" : "false") << ",\"book_page\":" << s.adventurePage
+        << ",\"rumor_active\":" << (AdventureLife::Count(s,"rumor")==1 ? "true" : "false")
+        << ",\"expedition_stage\":" << AdventureLife::Count(s,"expedition")
+        << ",\"solution\":" << Quote(Text(AdventureLife::ModeName(s)))
+        << ",\"village_trust\":" << AdventureLife::Count(s,"village_trust")
+        << ",\"doran_friendship\":" << AdventureLife::Count(s,"doran_friendship")
+        << ",\"market_level\":" << AdventureLife::Count(s,"market_level")
+        << ",\"expeditions_completed\":" << AdventureLife::Count(s,"expeditions_completed")
+        << ",\"rumors_completed\":" << AdventureLife::Count(s,"rumors_completed")
+        << ",\"elites_completed\":" << AdventureLife::Count(s,"elites_completed")
+        << ",\"selected_mastery\":" << WeaponMastery::Selected(s) << ",\"mastery_levels\":["
+        << WeaponMastery::Level(s,0) << ',' << WeaponMastery::Level(s,1) << ',' << WeaponMastery::Level(s,2) << "]}}";
     return out.str();
 }
 

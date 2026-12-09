@@ -42,6 +42,7 @@ struct NpcWork
     std::set<std::pair<int,int>> unreachable;
     std::wstring lastResult;
     bool talking=false;
+    bool expedition=false;
 };
 struct NpcActivityEvent
 {
@@ -167,6 +168,9 @@ struct GameState
     float dodgeCooldown=0;
     Vec2 dodgeDirection={.70710678f,.70710678f};
     bool journalOpen=false, prologueSeen=false;
+    bool adventureOpen=false;
+    int adventurePage=0;
+    int adventureScroll=0;
     float prologueTime=-1;
     bool prologueLossApplied=false;
     int lostWeaponTier=-1,lostArmorTier=-1;

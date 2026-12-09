@@ -4,6 +4,7 @@
 #include "JourneySystem.h"
 #include "WeaponMotion.h"
 #include "NpcSystem.h"
+#include "AdventureLife.h"
 #include "WorldRenderer.h"
 
 #include <GL/glew.h>
@@ -1373,8 +1374,10 @@ void WorldRenderer::RenderWorld(const GameState &state)
     m_Renderer.SetWorldScale(WorldScale * state.height / 720.0f * BossIntro::Zoom(state));
     DrawGround();
     DrawTerrain();
-    enum class DrawType { House, Tree, Campfire, Npc, Animal, Tracks, Herb, Monster, Player, NoticeBoard, Decoration, Scenery, Investigation, StoryMarker, GatherNode, FieldMonster, Companion, Prologue, RegionalSite, RegionalEnemy, RegionalGather, RaidMonster, EventSite, Horse, RepeatRescue };
+    enum class DrawType { House, Tree, Campfire, Npc, Animal, Tracks, Herb, Monster, Player, NoticeBoard, Decoration, Scenery, Investigation, StoryMarker, GatherNode, FieldMonster, Companion, Prologue, RegionalSite, RegionalEnemy, RegionalGather, RaidMonster, EventSite, Horse, RepeatRescue, AdventureEnemy, AdventureMarker };
     struct DrawItem { Vec2 position; DrawType type; int index; };
+    const auto adventureEnemies=AdventureLife::Enemies(state);
+    const auto adventureMarkers=AdventureLife::Markers(state);
     std::vector<DrawItem> items;
     std::vector<const RegionSite *> regionalSites;
     std::vector<const RegionEnemy *> regionalEnemies;
@@ -1388,6 +1391,10 @@ void WorldRenderer::RenderWorld(const GameState &state)
         for (const auto &gather:entry.second.gathers) if (gather.timer<=0)
         { regionalGathers.push_back(&gather); items.push_back({gather.position,DrawType::RegionalGather,static_cast<int>(regionalGathers.size())-1}); }
     }
+    for (size_t i=0;i<adventureEnemies.size();++i)
+        items.push_back({adventureEnemies[i].second.position,DrawType::AdventureEnemy,static_cast<int>(i)});
+    for (size_t i=0;i<adventureMarkers.size();++i)
+        items.push_back({adventureMarkers[i].first,DrawType::AdventureMarker,static_cast<int>(i)});
     for (size_t i=0;i<state.eventMonsters.size();++i)
         items.push_back({state.eventMonsters[i].monster.position,DrawType::RaidMonster,static_cast<int>(i)});
     if (state.trackingActive && state.trackingStep<3)
@@ -1506,6 +1513,15 @@ void WorldRenderer::RenderWorld(const GameState &state)
         ApplyLocalLight(m_Renderer, item.position, state.time);
         switch (item.type)
         {
+        case DrawType::AdventureMarker:
+        {
+            DrawQuestGlimmer(item.position,80,state.time);
+            const auto p=ToScreen(item.position);
+            if (Distance(state.player,item.position)<16)
+                m_Renderer.DrawLabel(state.width*.5f+p.x,state.height*.5f+p.z+90,
+                    adventureMarkers[item.index].second.c_str(),.7f,1,.8f,.65f,1,true);
+            break;
+        }
         case DrawType::RegionalSite:
         {
             const auto &site=*regionalSites[item.index];
@@ -1574,11 +1590,13 @@ void WorldRenderer::RenderWorld(const GameState &state)
                 .95f,.85f,.55f,.7f,1,true);
             break;
         }
+        case DrawType::AdventureEnemy:
         case DrawType::FieldMonster:
         case DrawType::RegionalEnemy:
         case DrawType::RaidMonster:
         {
-            const auto &monster=item.type==DrawType::FieldMonster ? state.fieldMonsters[item.index].monster :
+            const auto &monster=item.type==DrawType::AdventureEnemy ? adventureEnemies[item.index].second :
+                item.type==DrawType::FieldMonster ? state.fieldMonsters[item.index].monster :
                 item.type==DrawType::RegionalEnemy ? regionalEnemies[item.index]->monster : state.eventMonsters[item.index].monster;
             MonsterDrawContext context={&m_Renderer,[this](Vec2 p){return ToScreen(p);},
                 [this,&state,&monster](Vec2 p,int,int,float,float,bool) {

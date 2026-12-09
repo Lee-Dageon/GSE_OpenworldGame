@@ -20,6 +20,7 @@
 #include "CombatSkills.h"
 #include "PrologueSystem.h"
 #include "RegionSystem.h"
+#include "AdventureLife.h"
 #include "WorldMonitor.h"
 
 #include <Windows.h>
@@ -121,7 +122,7 @@ void DrawJournal()
         line(-100,L"ESC 건너뛰기"); return;
     }
     const std::wstring sky=std::wstring(LivingWorld::SeasonName(s))+L" · "+LivingWorld::WeatherName(s)+L" · "+
-        std::to_wstring(LivingWorld::Day(s)+1)+L"일 · J 의뢰/거점 · Z 무기";
+        std::to_wstring(LivingWorld::Day(s)+1)+L"일 · J 의뢰/거점 · N 모험 · Z 무기";
     g_Renderer->DrawLabel(18*scale,s.height-83*scale,sky.c_str(),.85f,.85f,.72f,.43f*scale);
     if (!s.journalOpen) return;
     g_Renderer->DrawSolidRect(0,0,620*scale,490*scale,0,.025f,.045f,.06f,.98f);
@@ -144,6 +145,46 @@ void DrawJournal()
     line(-151,L"9 분실 장비 회수 · G 거점 · J/ESC 닫기 · 구조: 남쪽 (76,-58)",.42f);
     line(-179,L"가방 B/V 보관 T/Y 장비 F 창/활 · M 기후 부적 · K/L 저장/복원",.43f);
     if (s.messageTime>0) line(-215,s.message.substr(0,45),.5f);
+}
+
+void DrawAdventureBook()
+{
+    const auto &s=g_GameState;
+    if (!s.adventureOpen) return;
+    const float scale=GameUiScale(s.width,s.height);
+    const float width=std::min(820*scale,s.width-32.0f),height=std::min(590*scale,s.height-32.0f);
+    const float font=std::max(.8f,.86f*scale),step=std::max(22.0f,26*scale);
+    const float cx=s.width*.5f,cy=s.height*.5f;
+    g_Renderer->DrawSolidRect(0,0,static_cast<float>(s.width),static_cast<float>(s.height),0,0,0,0,.48f);
+    g_Renderer->DrawSolidRect(0,0,width,height,0,.025f,.045f,.055f,.98f);
+    const auto label=[&](float y,const std::wstring &text,float size,float r=1,float g=.91f,float b=.73f) {
+        g_Renderer->DrawLabel(cx,y,text.c_str(),r,g,b,size,1,true);
+    };
+    const wchar_t *pages[]={L"마을과 원정",L"소문과 도전",L"무기 성장"};
+    label(cy+height*.5f-std::max(28.0f,35*scale),L"모험 수첩 · "+std::wstring(pages[s.adventurePage]),std::max(.95f,1.15f*scale));
+    const size_t limit=static_cast<size_t>(std::max(8.0f,(width-32)/(18*font)));
+    const auto wrap=[limit](const std::wstring &text) {
+        std::vector<std::wstring> result;
+        for (size_t start=0;start<text.size();)
+        {
+            size_t end=std::min(start+limit,text.size());
+            if (end<text.size()) { const auto space=text.rfind(L' ',end); if (space!=std::wstring::npos && space>start) end=space; }
+            result.push_back(text.substr(start,end-start)); start=end;
+            while (start<text.size() && text[start]==L' ') ++start;
+        }
+        return result;
+    };
+    std::vector<std::wstring> lines;
+    for (const auto &line:AdventureLife::Lines(s)) { const auto rows=wrap(line); lines.insert(lines.end(),rows.begin(),rows.end()); }
+    const float header=std::max(66.0f,76*scale),footer=std::max(86.0f,90*scale);
+    const size_t visible=static_cast<size_t>(std::max(1.0f,(height-header-footer)/step));
+    const size_t start=std::min(static_cast<size_t>(s.adventureScroll),lines.size()>visible ? lines.size()-visible : size_t{0});
+    for (size_t i=0;i<visible && start+i<lines.size();++i)
+        label(cy+height*.5f-header-i*step,lines[start+i],font);
+    const auto message=s.messageTime>0 ? wrap(s.message) : std::vector<std::wstring>{};
+    for (size_t i=0;i<std::min(size_t{2},message.size());++i)
+        label(cy-height*.5f+std::max(55.0f,62*scale)-i*step,message[i],font,.74f,1,.85f);
+    label(cy-height*.5f+18,L"N/ESC 닫기 · ← / → 페이지 · 휠 스크롤 · K/L 저장/복원",std::max(.6f,.67f*scale));
 }
 
 void DrawStoryDecision()
@@ -311,6 +352,8 @@ void RenderScene()
         uiState.objectiveTarget=rescue->health==1 ? rescue->position : g_GameState.world.elder;
         uiState.hasObjectiveTarget=true;
     }
+    if (!RepeatRescueSystem::Active(g_GameState))
+        AdventureLife::Target(g_GameState,uiState.objectiveTarget,uiState.objective);
     if (!BossIntro::Active(g_GameState) && g_GameState.prologueTime<0) DrawGameUi(*g_Renderer, uiState);
     if (!BossIntro::Active(g_GameState) && g_GameState.combo > 1 && g_GameState.comboTime > 0)
     {
@@ -329,7 +372,7 @@ void RenderScene()
     if (!BossIntro::Active(g_GameState)) DrawChapterIntro();
     DrawBossIntro();
     DrawStoryDecision();
-    if (!BossIntro::Active(g_GameState)) DrawJournal();
+    if (!BossIntro::Active(g_GameState)) { DrawJournal(); DrawAdventureBook(); }
     if (g_CapturePath && ++g_CaptureFrames == 5)
     {
         wchar_t filename[MAX_PATH];
@@ -384,6 +427,12 @@ void ResizeWindow(GLFWwindow *, int width, int height)
 
 void KeyInput(GLFWwindow *, int key, int, int action, int modifiers)
 {
+    if (g_GameState.adventureOpen && (key==GLFW_KEY_LEFT || key==GLFW_KEY_RIGHT))
+    {
+        if (action==GLFW_PRESS)
+            g_GameManager.HandleCommand(key==GLFW_KEY_LEFT ? GameCommand::SelectPrevious : GameCommand::SelectNext);
+        return;
+    }
     // GameInput accepts ASCII; GLFW Escape is outside that range.
     if (key == GLFW_KEY_ESCAPE)
         key = 27;

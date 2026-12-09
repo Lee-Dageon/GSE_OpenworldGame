@@ -157,6 +157,7 @@ inline bool Travel(GameState &s,NpcState &n,Vec2 destination,float dt)
 inline void UpdateOne(GameState &s,size_t index,float dt)
 {
     auto &n=s.npcs[index]; auto &w=n.work;
+    if (w.expedition) return;
     n.moving=false; w.talking=false; w.cooldown=std::max(0.0f,w.cooldown-dt);
     if (n.wanderSeed==0)
     {

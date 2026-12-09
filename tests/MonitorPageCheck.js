@@ -42,6 +42,7 @@ async function main() {
   fixture.npcs[0].completed={mining:1,gathering:2,hunting:3};
   fixture.npcs[0].last_result='구리 광석 3개 획득';
   fixture.npcs[0].coins=18;
+  fixture.adventure={expedition_stage:2,solution:'함께 호위',village_trust:2,doran_friendship:1,market_level:1,expeditions_completed:1,rumors_completed:2,elites_completed:1,mastery_levels:[1,2,0],selected_mastery:1};
   fixture.counts.npcs_working=1; fixture.counts.animals_alive=1;
   fixture.animals=[{id:'animal/0',name:'양',region:'village',status:'alive',health:20,hunter:'미라',position:{x:3,z:4}}];
   fixture.activity_events=[{sequence:7,time:15,name:'미라',region:'village',message:'광석 <script> 3개 획득'}];
@@ -54,6 +55,9 @@ async function main() {
   assert.equal(get('npc-working').textContent,'1');
   assert.equal(get('animal-alive').textContent,'1');
   assert.match(text(get('animals')),/양 \/ animal\/0/);
+  assert.match(text(get('adventure')),/채굴 중/);
+  assert.match(text(get('adventure')),/함께 호위/);
+  assert.match(text(get('adventure')),/1 \/ 2 \/ 0/);
   assert.match(text(get('activity-events')),/광석 <script> 3개 획득/);
   get('search').value='장로'; get('search').handlers.input();
   assert.equal(get('npc-shown').textContent,'1명');

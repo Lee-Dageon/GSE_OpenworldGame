@@ -12,7 +12,9 @@ int main()
         const float gap=(fractions[i]-fractions[i-1])*8;
         assert(gap>=.7f && gap<=1.3f);
     }
-    auto s=CreateInitialGameState(); s.endingChoice=1; std::set<std::string> ids; std::set<int> kinds;
+    auto s=CreateInitialGameState(); s.endingChoice=1; s.storyFinished=true;
+    s.storyStep=static_cast<int>(GameContent::Get().story.steps.size()); s.quest=QuestStage::Complete;
+    std::set<std::string> ids; std::set<int> kinds;
     for (const auto &site:JourneySystem::Sites())
     {
         assert(ids.insert(site.id).second && site.id.size()<48);
