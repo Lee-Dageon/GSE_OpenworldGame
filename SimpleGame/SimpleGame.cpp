@@ -20,6 +20,7 @@
 #include "CombatSkills.h"
 #include "PrologueSystem.h"
 #include "RegionSystem.h"
+#include "WorldMonitor.h"
 
 #include <Windows.h>
 #include <algorithm>
@@ -370,6 +371,7 @@ void UpdateFrame()
     const float previousTime = g_GameState.time;
     g_GameManager.UpdateElapsed(deltaTime);
     g_GameManager.UpdateSceneGraph(g_SceneRoot, g_GameState.time - previousTime);
+    WorldMonitor::Publish(g_GameState);
 }
 
 void ResizeWindow(GLFWwindow *, int width, int height)

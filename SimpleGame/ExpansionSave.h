@@ -142,6 +142,25 @@ inline std::string Encode(const GameState &s)
             <<f.monster.health<<' '<<f.rewardGranted<<'\n';
     out<<"archive "<<s.orphanRecords.size()<<'\n';
     for (const auto &record:s.orphanRecords) out<<std::quoted(record.first)<<' '<<std::quoted(record.second)<<'\n';
+    out<<"npc_work "<<s.npcs.size()<<'\n';
+    for (size_t i=0;i<s.npcs.size();++i)
+    {
+        const auto &w=s.npcs[i].work;
+        out<<std::quoted(GameContent::Get().map.npcs[i].id)<<' '<<w.mined<<' '<<w.gathered<<' '<<w.hunted<<' '<<w.coins
+           <<' '<<w.inventory.stacks.size();
+        for (int amount:w.inventory.stacks) out<<' '<<amount;
+        out<<'\n';
+    }
+    size_t claims=0;
+    for (const auto &a:s.animals) if (a.npcHunter>=0 && static_cast<size_t>(a.npcHunter)<s.npcs.size() && !a.collected) ++claims;
+    out<<"npc_claims "<<claims<<'\n';
+    for (size_t i=0;i<s.animals.size();++i)
+    {
+        const auto &a=s.animals[i];
+        if (a.npcHunter>=0 && static_cast<size_t>(a.npcHunter)<s.npcs.size() && !a.collected)
+            out<<std::quoted(GameContent::Get().map.animals[i].id)<<' '
+               <<std::quoted(GameContent::Get().map.npcs[a.npcHunter].id)<<'\n';
+    }
     out<<"end_expansion\n";
     if (!out) throw std::runtime_error("expansion encoding failed");
     return out.str();
@@ -221,7 +240,40 @@ inline bool Decode(const std::string &bytes,const GameState &current,GameState &
             // Live records from the core win; retired records remain for later reintroduction.
             archive.emplace(key,row);
         }
-        in>>tag; if (!in || tag!="end_expansion") return false;
+        in>>tag;
+        if (tag=="npc_work")
+        {
+            in>>count; if (!in || count>128) return false;
+            const auto &map=GameContent::Get().map;
+            std::set<std::string> ids;
+            for (size_t i=0;i<count;++i)
+            {
+                std::string id; NpcWork work; size_t stacks=0;
+                in>>std::quoted(id)>>work.mined>>work.gathered>>work.hunted>>work.coins>>stacks;
+                if (!in || !BaseId(id) || !ids.insert(id).second || stacks>work.inventory.stacks.size() ||
+                    work.mined<0 || work.mined>1000000 || work.gathered<0 || work.gathered>1000000 || work.hunted<0 || work.hunted>1000000 || work.coins<0 || work.coins>1000000) return false;
+                for (size_t j=0;j<stacks;++j)
+                { in>>work.inventory.stacks[j]; if (!in || work.inventory.stacks[j]<0 || work.inventory.stacks[j]>Inventory::MaxStack) return false; }
+                for (size_t j=0;j<map.npcs.size();++j) if (map.npcs[j].id==id)
+                {
+                    work.activity=NpcActivity::Returning;
+                    s.npcs[j].work=std::move(work);
+                    s.npcs[j].home=map.npcs[j].initial.position;
+                }
+            }
+            in>>tag>>count; if (!in || tag!="npc_claims" || count>4096) return false;
+            ids.clear();
+            for (size_t i=0;i<count;++i)
+            {
+                std::string animal,owner; in>>std::quoted(animal)>>std::quoted(owner);
+                if (!in || !BaseId(animal) || !BaseId(owner) || !ids.insert(animal).second) return false;
+                for (size_t a=0;a<map.animals.size();++a) if (map.animals[a].id==animal)
+                    for (size_t n=0;n<map.npcs.size();++n) if (map.npcs[n].id==owner && !s.animals[a].collected)
+                        s.animals[a].npcHunter=static_cast<int>(n);
+            }
+            in>>tag;
+        }
+        if (!in || tag!="end_expansion") return false;
         in>>std::ws; if (!in.eof()) return false;
     }
     else s.festivalFinished=s.festivalClaimDay;

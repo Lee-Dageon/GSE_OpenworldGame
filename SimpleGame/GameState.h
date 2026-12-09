@@ -23,6 +23,34 @@ enum class QuestStage
     Complete
 };
 
+struct NavigationRoute
+{
+    std::vector<Vec2> points;
+    size_t next=0;
+    Vec2 target={};
+    float retry=0;
+};
+
+enum class NpcActivity { Idle, ToResource, Mining, Gathering, ToAnimal, Hunting, Looting, Returning, Resting, Talking, Incapacitated };
+struct NpcWork
+{
+    NpcActivity activity=NpcActivity::Idle;
+    Inventory inventory={{}};
+    NavigationRoute route;
+    int target=-1, task=0, mined=0, gathered=0, hunted=0, coins=0;
+    float remaining=0, cooldown=0, stalled=0;
+    std::set<std::pair<int,int>> unreachable;
+    std::wstring lastResult;
+    bool talking=false;
+};
+struct NpcActivityEvent
+{
+    std::uint64_t sequence=0;
+    double time=0;
+    int identity=-1;
+    std::wstring message;
+};
+
 struct NpcState
 {
     Vec2 position;
@@ -35,6 +63,7 @@ struct NpcState
     bool moving = false;
     int identity = -1, conversations = 0;
     float health = 100;
+    NpcWork work;
 };
 struct AnimalState
 {
@@ -51,6 +80,7 @@ struct AnimalState
     Vec2 facing = {0,-1};
     bool scared = false;
     bool collected = false;
+    int npcHunter = -1;
 };
 
 struct WorldState
@@ -86,13 +116,6 @@ struct FieldMonster
     bool collected = false, rewardGranted = false;
     float respawnTime = 0;
 };
-struct NavigationRoute
-{
-    std::vector<Vec2> points;
-    size_t next=0;
-    Vec2 target={};
-    float retry=0;
-};
 struct EscortState { Vec2 position = {}; bool following=false, arrived=false; NavigationRoute route; };
 struct ContractState { bool active=false; int progress=0, completed=0; };
 struct ChunkObject { int kind=0, index=0; };
@@ -114,6 +137,8 @@ struct GameState
     } horse;
     MonsterState monster = {};
     std::vector<NpcState> npcs;
+    std::vector<NpcActivityEvent> npcActivityEvents;
+    std::uint64_t npcActivitySequence=0;
     std::vector<AnimalState> animals;
     std::vector<GatherNodeState> gatherNodes;
     WorldState world;

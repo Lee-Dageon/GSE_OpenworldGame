@@ -4,6 +4,8 @@
 #include "Renderer.h"
 #include "InventoryActions.h"
 
+#include <cassert>
+#include <chrono>
 #include <cmath>
 #include <cwchar>
 #include <vector>
@@ -152,29 +154,59 @@ void DrawGameUi(Renderer &renderer, const GameUiState &state)
     std::swprintf(text, 100, L"경험치 %d / %d", state.experience, state.experienceToNextLevel);
     label(state.windowWidth*.5f-55*s, state.windowHeight-26*s, text, .42f, .80f, .74f, .57f);
 
-    const float toastWidth=std::min(440*s, state.windowWidth-620*s);
+    const float toastWidth=std::min(600*s, state.windowWidth-620*s);
     const float toastX=(state.windowWidth-toastWidth)*.5f;
     const float toastLine=std::max(28.0f,28*s);
     const size_t toastLimit=static_cast<size_t>(std::max(6.0f,(toastWidth-20*s)/(18*std::max(1.0f,1.14f*s))));
-    float toastY=state.windowHeight-std::max(38.0f,38*s);
-    if (!state.hint.empty())
+    std::wstring prompt=state.hint.substr(0,state.hint.find(L" · "));
+    if (prompt.size()>toastLimit) prompt=prompt.substr(0,toastLimit-1)+L"…";
+    const bool timedCaption=state.messageTime>0 && !state.message.empty();
+    const std::wstring caption=timedCaption ? state.message :
+        (prompt!=state.hint ? state.hint : L"");
+    const auto lines=wrap(caption,toastLimit);
+    const size_t pageCount=(lines.size()+1)/2;
+    static std::wstring previousCaption;
+    static bool previousTimedCaption=false;
+    static float previousMessageTime=0,captionDuration=0;
+    static auto captionStarted=std::chrono::steady_clock::now();
+    if (caption!=previousCaption || timedCaption!=previousTimedCaption ||
+        (timedCaption && state.messageTime>previousMessageTime))
     {
-        const auto lines=wrap(state.hint, toastLimit);
-        const float h=14*s+lines.size()*toastLine;
-        toastY-=h;
-        panel(toastX, toastY, toastWidth, h, .82f);
-        for (size_t i=0; i<lines.size(); ++i)
-            label(toastX+10*s, toastY+5*s+i*toastLine, lines[i].c_str(), .57f, 1, .87f, .46f);
-        toastY-=10*s;
+        previousCaption=caption;
+        previousTimedCaption=timedCaption;
+        captionDuration=state.messageTime;
+        captionStarted=std::chrono::steady_clock::now();
     }
-    if (state.messageTime>0 && !state.message.empty())
+    previousMessageTime=state.messageTime;
+    size_t firstLine=0;
+    if (pageCount>1)
     {
-        const auto lines=wrap(state.message, toastLimit);
-        const float h=15*s+lines.size()*toastLine;
-        toastY-=h;
-        panel(toastX, toastY, toastWidth, h, std::min(.85f, state.messageTime));
-        for (size_t i=0; i<lines.size(); ++i)
-            label(toastX+10*s, toastY+6*s+i*toastLine, lines[i].c_str(), .57f, 1, .96f, .85f);
+        // Game messages follow their existing lifetime; persistent hints cycle every four seconds.
+        const double elapsed=timedCaption ? std::max(0.0f,captionDuration-state.messageTime) :
+            std::chrono::duration<double>(std::chrono::steady_clock::now()-captionStarted).count();
+        const double pageDuration=timedCaption ? std::max(.01,static_cast<double>(captionDuration)/pageCount) : 4.0;
+        const size_t page=timedCaption ? std::min(pageCount-1,static_cast<size_t>(elapsed/pageDuration)) :
+            static_cast<size_t>(std::fmod(elapsed/pageDuration,static_cast<double>(pageCount)));
+        firstLine=page*2;
+        assert(firstLine<lines.size());
+    }
+    const size_t visibleLines=std::min(size_t{2},lines.size()-firstLine);
+    const float captionHeight=lines.empty() ? 0 : 14*s+visibleLines*toastLine;
+    const float captionY=state.windowHeight-std::max(38.0f,38*s)-captionHeight;
+    if (!prompt.empty())
+    {
+        const float promptWidth=std::min(toastWidth,20*s+prompt.size()*18*std::max(1.0f,1.14f*s));
+        const float promptX=(state.windowWidth-promptWidth)*.5f;
+        const float promptY=captionY-(lines.empty() ? 0 : 10*s)-(14*s+toastLine);
+        rect(promptX,promptY,promptWidth,14*s+toastLine,.015f,.02f,.02f,.55f);
+        label(promptX+10*s,promptY+5*s,prompt.c_str(),.57f,1,.97f,.88f);
+    }
+    if (!lines.empty())
+    {
+        rect(toastX,captionY,toastWidth,captionHeight,.015f,.02f,.02f,
+             timedCaption ? std::min(.65f,state.messageTime) : .65f);
+        for (size_t i=0;i<visibleLines;++i)
+            label(toastX+10*s,captionY+5*s+i*toastLine,lines[firstLine+i].c_str(),.57f,1,1,1);
     }
     const auto entry = InventoryEntry(state.windowWidth, state.windowHeight);
     panel(entry.x, entry.y, entry.width, entry.height, .88f);

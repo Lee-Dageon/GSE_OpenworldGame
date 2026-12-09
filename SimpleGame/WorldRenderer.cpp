@@ -834,7 +834,7 @@ bool WorldRenderer::DrawRosterNpc(const NpcState &npc) const
     if (npc.identity==0) return false; // Mira keeps the original elder artwork.
     const int visual=npc.identity==20 ? 0 : npc.identity;
     if (visual<0 || visual>=20 || !m_RosterNpcTextures[visual]) return false;
-    const Vec2 facing=npc.moving || !m_State ? npc.facing : Vec2{m_State->player.x-npc.position.x,m_State->player.z-npc.position.z};
+    const Vec2 facing=!m_State || !npc.work.talking ? npc.facing : Vec2{m_State->player.x-npc.position.x,m_State->player.z-npc.position.z};
     const float dx=facing.x-facing.z,dy=(facing.x+facing.z)*.5f;
     const int direction=std::abs(dx)>std::abs(dy) ? (dx<0 ? 1 : 2) : (dy<0 ? 0 : 3);
     const int pose=npc.moving ? (static_cast<int>(npc.phase)%4+4)%4 : 1;

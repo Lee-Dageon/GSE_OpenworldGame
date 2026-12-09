@@ -6,10 +6,18 @@
 
 namespace WildlifeSystem
 {
+inline const wchar_t *Name(int species)
+{
+    static const wchar_t *names[]={L"사슴",L"멧돼지",L"양",L"도마뱀",L"낙타"};
+    return species>=0 && species<5 ? names[species] : L"동물";
+}
 inline int Health(int species) { return GameConstants::World::AnimalHealths[std::max(0,std::min(4,species))]; }
-inline int Hit(AnimalState &animal, Vec2 player, int power)
+inline int Hit(AnimalState &animal, Vec2 player, int power, int npcHunter=-1)
 {
     if (animal.health<=0 || animal.collected || animal.hitProtection>0) return 0;
+    if (npcHunter>=0 && animal.npcHunter!=npcHunter) return 0;
+    // A player hit takes over the hunt; NPCs do not collect a player's kill.
+    animal.npcHunter=npcHunter;
     const int damage=std::min(animal.health,std::max(1,power));
     animal.health-=damage;
     animal.hitFlash=GameConstants::Feedback::MonsterFlashDuration;
@@ -31,12 +39,15 @@ inline void Update(AnimalState &animal, const GameState &state, float dt)
         {
             animal.health=Health(animal.column); animal.collected=false; animal.position=animal.home;
             animal.deathTime=animal.fleeTime=animal.hitProtection=0; animal.scared=false;
+            animal.npcHunter=-1;
         }
         return;
     }
     if (animal.health<=0) { animal.deathTime+=dt; return; }
     animal.fleeTime=std::max(0.0f,animal.fleeTime-dt);
-    const float dx=animal.position.x-state.player.x, dz=animal.position.z-state.player.z, distance=std::hypot(dx,dz);
+    const Vec2 threat=animal.npcHunter>=0 && static_cast<size_t>(animal.npcHunter)<state.npcs.size() ?
+        state.npcs[animal.npcHunter].position : state.player;
+    const float dx=animal.position.x-threat.x, dz=animal.position.z-threat.z, distance=std::hypot(dx,dz);
     if (animal.scared && distance<10) animal.fleeTime=std::max(animal.fleeTime,1.0f);
     animal.phase+=dt*animal.speed;
     Vec2 direction=animal.facing;

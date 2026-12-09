@@ -421,6 +421,12 @@ GameContent::StoryDefinition ReadStory(const std::string &path, const GameConten
     }
     reader.Require(required.size() == 2 && !story.chapters.empty() && !story.steps.empty(), "incomplete story configuration");
     int hideBudget = 0, tuskBudget = 0; bool armorMade = false;
+    // Respawning field encounters can supply materials before the first story hunt.
+    for (const auto &encounter : map.encounters)
+    {
+        const auto &loot = monsters.at(encounter.monsterId);
+        hideBudget += loot.hideDrop; tuskBudget += loot.tuskDrop;
+    }
     for (size_t index = 0; index < story.steps.size(); ++index)
     {
         if (story.steps[index].action == GameContent::StoryAction::RouteChoice)

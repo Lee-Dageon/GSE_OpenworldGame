@@ -113,7 +113,13 @@ int main()
         fixture.Reject(); fixture.Reset();
     }
     WriteFile(fixture.root/"monsters.gse",Replace(monsters,"35 3 2","35 1 1"));
-    fixture.Reject(); fixture.Reset(); // Reject an armor objective without enough story rewards.
+    assert(!GameContent::Load(fixture.root.string()).story.steps.empty()); // Field hunts supply early armor materials.
+    fixture.Reset();
+    std::string noFieldHunts = map;
+    for (const auto &encounter : live.map.encounters)
+        noFieldHunts = Replace(noFieldHunts,"field_monster "+encounter.id+" ","# field_monster "+encounter.id+" ");
+    WriteFile(fixture.root/"map.gse",noFieldHunts);
+    fixture.Reject(); fixture.Reset(); // No field loot or earlier story rewards can supply early armor.
     WriteFile(fixture.root/"map.gse",map+std::string(262144,' ')); fixture.Reject(); fixture.Reset();
     fs::remove(fixture.root/"story.gse");
     assert(GameContent::Load(fixture.root.string()).story.steps.empty());

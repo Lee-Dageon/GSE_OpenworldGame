@@ -15,6 +15,7 @@
 #include "WorldLayout.h"
 #include "DamageFeedback.h"
 #include "NpcSystem.h"
+#include "NpcActivities.h"
 #include "LootTable.h"
 #include "BossIntro.h"
 #include "HarvestSystem.h"
@@ -64,83 +65,7 @@ void GameManager::BeginFrame(float deltaTime)
 
 void GameManager::UpdateNpcs(float deltaTime)
 {
-    if (deltaTime <= 0.0f)
-        return;
-    const float dt = std::min(deltaTime, GameConstants::Timing::MaxDeltaTime);
-    const auto distance = [](Vec2 a, Vec2 b) {
-        return std::sqrt((a.x-b.x)*(a.x-b.x) + (a.z-b.z)*(a.z-b.z));
-    };
-    for (size_t index = 0; index < m_State.npcs.size(); ++index)
-    {
-        NpcState &npc = m_State.npcs[index];
-        if (!WorldStreaming::Active(m_State,npc.position)) { npc.moving=false; continue; }
-        if (npc.wanderSeed == 0)
-        {
-            npc.home = npc.target = npc.position;
-            npc.wanderSeed = static_cast<std::uint32_t>(index + 1) * 747796405u;
-            npc.wait = .4f + static_cast<float>(index % 5) * .3f;
-        }
-        npc.moving = false;
-        if (distance(npc.home, m_State.world.elder) < .1f)
-            continue;
-        const auto random = [&npc]() {
-            npc.wanderSeed ^= npc.wanderSeed << 13;
-            npc.wanderSeed ^= npc.wanderSeed >> 17;
-            npc.wanderSeed ^= npc.wanderSeed << 5;
-            return (npc.wanderSeed & 65535u) / 65535.0f;
-        };
-        const auto valid = [&](Vec2 p) {
-            return p.x > m_State.world.minimumCoordinate + .25f &&
-                   p.z > m_State.world.minimumCoordinate + .25f &&
-                   p.x < m_State.world.maximumCoordinate - .25f &&
-                   p.z < m_State.world.maximumCoordinate - .25f &&
-                   distance(p, m_State.world.lake) > m_State.world.lakeRadius + .35f &&
-                   distance(p, m_State.world.elder) > .9f && !WorldLayout::IsBlocked(p);
-        };
-        const float playerDistance = distance(npc.position, m_State.player);
-        if (playerDistance < 1.6f)
-        {
-            if (playerDistance > .001f)
-                npc.facing = {(m_State.player.x-npc.position.x)/playerDistance,
-                              (m_State.player.z-npc.position.z)/playerDistance};
-            continue;
-        }
-        npc.wait = std::max(0.0f, npc.wait - dt);
-        if (npc.wait > 0.0f)
-            continue;
-        if (distance(npc.position, npc.target) < .06f)
-        {
-            for (int attempt = 0; attempt < 12; ++attempt)
-            {
-                const float angle = random() * 6.2831853f, radius = .75f + random() * 2.25f;
-                const Vec2 target = {npc.home.x + std::cos(angle)*radius, npc.home.z + std::sin(angle)*radius};
-                if (valid(target)) { npc.target = target; break; }
-            }
-        }
-        const float remaining = distance(npc.position, npc.target);
-        if (remaining < .06f)
-        {
-            npc.wait = .5f;
-            continue;
-        }
-        npc.facing = {(npc.target.x-npc.position.x)/remaining, (npc.target.z-npc.position.z)/remaining};
-        const float step = std::min(remaining, (.65f + (index % 4)*.1f) * dt);
-        const Vec2 next = {npc.position.x + npc.facing.x*step, npc.position.z + npc.facing.z*step};
-        if (!valid(next))
-        {
-            npc.target = npc.position;
-            npc.wait = .4f + random();
-            continue;
-        }
-        npc.position = next;
-        npc.moving = true;
-        npc.phase += dt * 8.0f;
-        if (remaining <= step + .06f)
-        {
-            npc.target = npc.position;
-            npc.wait = .6f + random() * 2.0f;
-        }
-    }
+    NpcActivities::Update(m_State, deltaTime);
 }
 
 void GameManager::RecordHit(Vec2 position, int damage)
@@ -194,6 +119,9 @@ void GameManager::UpdateGame(float deltaTime)
     WorldStreaming::Update(m_State);
     m_State.herbRegrowTime = std::max(0.0f, m_State.herbRegrowTime - deltaTime);
     m_State.lootPickupTime = std::max(0.0f, m_State.lootPickupTime - deltaTime);
+    UpdateNpcs(deltaTime);
+    for (auto &animal : m_State.animals)
+        WildlifeSystem::Update(animal, m_State, deltaTime);
     if (m_State.lootTime > 0)
     {
         m_State.moving = false;
@@ -262,16 +190,10 @@ void GameManager::UpdateGame(float deltaTime)
         ShowMessage(L"탑승했습니다! 이동속도: 달리기의 5배 · H 하차 · 공격/회피/상호작용 시 자동 하차");
     WorldStreaming::Update(m_State);
     if (WeaponMotion::Release(m_State.weaponStyle,m_State.attack,m_State.attackPending)) ResolveAttack();
-    UpdateNpcs(deltaTime);
     StorySystem::Update(m_State,deltaTime);
     RepeatRescueSystem::Update(m_State,deltaTime);
     BossIntro::TryStartVisible(m_State);
     if (BossIntro::Active(m_State)) { m_State.moving = false; return; }
-    for (AnimalState &animal : m_State.animals)
-    {
-        if (!WorldStreaming::Active(m_State,animal.position) && animal.health>0 && !animal.collected) continue;
-        WildlifeSystem::Update(animal,m_State,deltaTime);
-    }
     LivingWorld::Update(m_State,deltaTime);
     AdventureEvents::Update(m_State,deltaTime);
     JourneySystem::Update(m_State,deltaTime);
