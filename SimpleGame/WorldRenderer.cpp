@@ -1374,6 +1374,36 @@ void WorldRenderer::RenderWorld(const GameState &state)
     m_Renderer.SetWorldScale(WorldScale * state.height / 720.0f * BossIntro::Zoom(state));
     DrawGround();
     DrawTerrain();
+    if (NaturalDisasters::Threat(state))
+    {
+        const auto disc=[&](Vec2 world,float radius,float r,float g,float b,float alpha,int effect) {
+            const auto p=ToScreen(world);
+            const float basis[]={TileWidth*.5f*radius,TileHeight*.5f*radius,-TileWidth*.5f*radius,TileHeight*.5f*radius};
+            m_Renderer.DrawEffectRect(p.x,p.z,1,1,0,r,g,b,alpha,effect,basis);
+        };
+        const Vec2 center=NaturalDisasters::Center(state);
+        const float radius=NaturalDisasters::Radius(state);
+        const bool active=NaturalDisasters::Phase(state)==NaturalDisasters::Active;
+        const int kind=NaturalDisasters::Kind(state);
+        const float colors[][3]={{.4f,.65f,1},{.1f,.45f,1},{1,.2f,.02f},{.7f,.45f,.15f},{.9f,.7f,.2f}};
+        disc(center,radius,colors[kind][0],colors[kind][1],colors[kind][2],active ? .26f : .12f,3);
+        for (int i=0;i<40;++i)
+        {
+            const float angle=i*2*Pi/40;
+            const Vec2 p={center.x+std::cos(angle)*radius,center.z+std::sin(angle)*radius};
+            disc(p,.45f,1,.45f,.08f,.7f,3);
+            if (active && kind==NaturalDisasters::Wildfire && i%4==0)
+            {
+                const auto screen=ToScreen(p);
+                m_Renderer.DrawEffectRect(screen.x,screen.z+24,40,60,0,1,.35f,.05f,.75f,1);
+            }
+        }
+        disc(NaturalDisasters::Shelter(state),5,.15f,.95f,.5f,.35f,3);
+        disc(state.world.elder,3,.15f,.95f,.5f,.35f,3);
+        DrawQuestGlimmer(NaturalDisasters::Shelter(state),90,state.time);
+        if (NaturalDisasters::Timer(state,"impact")>0)
+            disc(NaturalDisasters::Find(state,"impact")->position,kind==NaturalDisasters::Earthquake ? radius : 3.5f,1,.15f,.05f,.6f,3);
+    }
     enum class DrawType { House, Tree, Campfire, Npc, Animal, Tracks, Herb, Monster, Player, NoticeBoard, Decoration, Scenery, Investigation, StoryMarker, GatherNode, FieldMonster, Companion, Prologue, RegionalSite, RegionalEnemy, RegionalGather, RaidMonster, EventSite, Horse, RepeatRescue, AdventureEnemy, AdventureMarker };
     struct DrawItem { Vec2 position; DrawType type; int index; };
     const auto adventureEnemies=AdventureLife::Enemies(state);
@@ -2433,7 +2463,7 @@ void WorldRenderer::RenderWorld(const GameState &state)
         m_Renderer.SetSpriteEmission(0);
         if (!discovered) DrawItemSparkle(site.position,100,sparklePhase);
         m_Renderer.DrawLabel(p.x,p.z+80,site.kind==2 ? L"E 위험 지름길 / Shift+E 안전길" :
-            site.kind==5 ? L"E 야영지 / Shift+E 귀환" : site.kind==6 ? L"E 여행자 돕기" :
+            site.kind==5 ? L"E 야영지 등록 / V 귀환" : site.kind==6 ? L"E 여행자 돕기" :
             site.kind==3 ? L"선택형 생태 사건" : L"E 길목 발견",1,.9f,.65f,.45f,1,true);
         if (site.kind==2 || site.kind==3)
             for (int i=0;i<(site.kind==2 ? 1 : 2);++i)

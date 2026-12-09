@@ -121,6 +121,7 @@ void GameManager::UpdateGame(float deltaTime)
     WorldStreaming::Update(m_State);
     m_State.herbRegrowTime = std::max(0.0f, m_State.herbRegrowTime - deltaTime);
     m_State.lootPickupTime = std::max(0.0f, m_State.lootPickupTime - deltaTime);
+    NaturalDisasters::Update(m_State,deltaTime);
     AdventureLife::Update(m_State,deltaTime);
     UpdateNpcs(deltaTime);
     for (auto &animal : m_State.animals)
@@ -245,7 +246,7 @@ void GameManager::HandleCommand(GameCommand command)
     if (m_State.adventureOpen)
     {
         if (command==GameCommand::SelectPrevious || command==GameCommand::SelectNext)
-        { m_State.adventurePage=(m_State.adventurePage+(command==GameCommand::SelectNext ? 1 : 2))%3; m_State.adventureScroll=0; }
+        { m_State.adventurePage=(m_State.adventurePage+(command==GameCommand::SelectNext ? 1 : 3))%4; m_State.adventureScroll=0; }
         else if (command==GameCommand::SaveProgress || command==GameCommand::LoadProgress)
             ShowMessage(command==GameCommand::SaveProgress ? SaveGame::Write(m_State) : SaveGame::Read(m_State));
         else
@@ -358,6 +359,12 @@ void GameManager::HandleCommand(GameCommand command)
     }
     if (m_State.inventoryOpen && command != GameCommand::UsePotion)
         return;
+    if (command == GameCommand::FastTravel)
+    {
+        if (m_State.attackPending || m_State.dodge>0) return;
+        HorseSystem::Dismount(m_State);
+        ShowMessage(JourneySystem::Travel(m_State)); return;
+    }
     if (command == GameCommand::CallHorse)
     {
         ShowMessage(HorseSystem::Call(m_State));
@@ -462,7 +469,11 @@ void GameManager::HandleCommand(GameCommand command)
         const QuestSystem::InteractionResult result =
             QuestSystem::TryInteract(m_State, m_State.world.elder, m_State.world.tracks, m_State.world.herb);
         if (const wchar_t *message = QuestSystem::GetInteractionMessage(result))
-            ShowMessage(message);
+        {
+            if (result==QuestSystem::InteractionResult::ElderQuestStarted)
+                ShowMessage((std::wstring(message)+L" · 먼 목표는 H로 말 호출 · 길목 야영지 E 등록 후 V로 빠른 귀환").c_str());
+            else ShowMessage(message);
+        }
         return;
     }
     if (command == GameCommand::UsePotion && PlayerController::TryUsePotion(m_State))

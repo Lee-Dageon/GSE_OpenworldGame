@@ -10,6 +10,7 @@
 #include "RepeatRescueSystem.h"
 #include "EcologySystem.h"
 #include "AdventureHistory.h"
+#include "NaturalDisasterState.h"
 #include <algorithm>
 #include <cmath>
 
@@ -118,7 +119,9 @@ inline void Update(GameState &s,float dt)
     if (imbalance) s.weather=s.player.x>480 ? 3 : 2;
     else if (s.endingChoice==1) s.weather=0;
     else s.weather=Season(s)==3 ? 4 : ((Day(s)+static_cast<int>(s.worldTime/120))%5==0 ? 2 : (Day(s)%3==1 ? 1 : 0));
-    s.farmTime=std::min(1200.0f,s.farmTime+dt*(s.weather==1 ? 1.6f : s.weather==3 ? .5f : 1));
+    const int disasterWeather=NaturalDisasters::Weather(s);
+    if (disasterWeather>=0) s.weather=disasterWeather;
+    s.farmTime=std::min(1200.0f,s.farmTime+dt*(s.weather==1 ? 1.6f : s.weather==3 ? .5f : 1)*NaturalDisasters::FarmFactor(s));
     s.arrowTime=std::max(0.0f,s.arrowTime-dt);
     s.companionCooldown=std::max(0.0f,s.companionCooldown-dt);
     if (s.baseLevels[0]>0 && InventoryActions::AtStorage(s))

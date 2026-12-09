@@ -31,7 +31,7 @@ struct NavigationRoute
     float retry=0;
 };
 
-enum class NpcActivity { Idle, ToResource, Mining, Gathering, ToAnimal, Hunting, Looting, Returning, Resting, Talking, Incapacitated };
+enum class NpcActivity { Idle, ToResource, Mining, Gathering, ToAnimal, Hunting, Looting, Returning, Resting, Talking, Incapacitated, Evacuating, Sheltered };
 struct NpcWork
 {
     NpcActivity activity=NpcActivity::Idle;
@@ -42,7 +42,9 @@ struct NpcWork
     std::set<std::pair<int,int>> unreachable;
     std::wstring lastResult;
     bool talking=false;
+    float conversationTime=0;
     bool expedition=false;
+    bool evacuating=false;
 };
 struct NpcActivityEvent
 {

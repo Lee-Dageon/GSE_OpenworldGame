@@ -1,6 +1,7 @@
 #pragma once
 #include "GameState.h"
 #include "WorldLayout.h"
+#include "NaturalDisasterState.h"
 #include <algorithm>
 #include <cmath>
 
@@ -45,13 +46,15 @@ inline void Update(AnimalState &animal, const GameState &state, float dt)
     }
     if (animal.health<=0) { animal.deathTime+=dt; return; }
     animal.fleeTime=std::max(0.0f,animal.fleeTime-dt);
-    const Vec2 threat=animal.npcHunter>=0 && static_cast<size_t>(animal.npcHunter)<state.npcs.size() ?
+    const bool disaster=NaturalDisasters::Unsafe(state,animal.position);
+    if (disaster) animal.fleeTime=std::max(animal.fleeTime,1.0f);
+    const Vec2 threat=disaster ? NaturalDisasters::Center(state) : animal.npcHunter>=0 && static_cast<size_t>(animal.npcHunter)<state.npcs.size() ?
         state.npcs[animal.npcHunter].position : state.player;
     const float dx=animal.position.x-threat.x, dz=animal.position.z-threat.z, distance=std::hypot(dx,dz);
     if (animal.scared && distance<10) animal.fleeTime=std::max(animal.fleeTime,1.0f);
     animal.phase+=dt*animal.speed;
     Vec2 direction=animal.facing;
-    float speed=GameConstants::World::AnimalFleeSpeeds[animal.column];
+    float speed=GameConstants::World::AnimalFleeSpeeds[animal.column]*NaturalDisasters::MovementFactor(state,animal.position);
     if (animal.fleeTime>0)
     {
         if (distance>.001f) direction={dx/distance,dz/distance};

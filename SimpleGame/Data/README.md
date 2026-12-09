@@ -169,4 +169,4 @@ craft_armor는 장로에서 1.8 미만의 위치를 지정한다. 이전 사냥 
 
 ## 2026-11-24 길목 탐험
 
-퀘스트 사이 흔적/보물/여행자/예고/지름길은 E로 조사한다. 지름길에서 Shift+E는 안전길 선택, 발견 야영지에서 Shift+E는 마을 귀환, 장로 옆 Shift+E는 현재 목표 가까운 발견 야영지로 복귀다. 사건 개입은 선택 사항이며 본편 진행 커서를 바꾸지 않는다. 새 소스는 미빌드이며 [상세 계약](../../GSE_MD_codex/MarkDown_codex/20_contracts/journey_routes.md)을 따른다.
+퀘스트 사이 흔적/보물/여행자/예고/지름길은 E로 조사한다. 지름길에서 Shift+E는 안전길 선택, 야영지는 E로 등록하고 가방 밖 V로 마을 귀환, 장로 옆 V로 현재 목표 가까운 등록 야영지에 이동한다. Shift+E는 마을/야영지 이동을 실행하지 않는다. E 자동 반복은 무시하며 H 말 호출·V 왕복은 HUD와 N 수첩에서도 안내한다. 사건 개입은 선택 사항이며 본편 진행 커서를 바꾸지 않는다. 최신 입력·검증 기준은 [플레이 흐름 수정 계약](../../GSE_MD_codex/MarkDown_codex/20_contracts/gameplay_ux_fixes.md)이며 [상세 계약](../../GSE_MD_codex/MarkDown_codex/20_contracts/journey_routes.md)을 따른다.

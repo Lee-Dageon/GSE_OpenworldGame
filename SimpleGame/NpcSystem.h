@@ -45,6 +45,8 @@ inline int Nearby(const GameState &state)
 }
 inline std::wstring Interact(GameState &state, NpcState &npc)
 {
+    if (npc.health>0 && !npc.work.evacuating && !npc.work.expedition)
+    { npc.work.conversationTime=3; npc.work.talking=true; npc.moving=false; }
     if (npc.health<100)
     {
         if (!state.inventory.Remove(ItemId::Herb)) return L"주민이 다쳤습니다. 약초 1개로 응급 처치를 도와주세요.";

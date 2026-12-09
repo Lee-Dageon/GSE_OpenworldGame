@@ -41,6 +41,8 @@ def read_state(path):
             raise ValueError("invalid animals")
         if "adventure" in state and not isinstance(state["adventure"], dict):
             raise ValueError("invalid adventure progress")
+        if "natural_disaster" in state and not isinstance(state["natural_disaster"], dict):
+            raise ValueError("invalid natural disaster")
         age = max(0, time.time() - stamp / 1000)
         return {"status": "live" if age <= 5 else "stale", "age_seconds": round(age, 1), "snapshot": state}
     except FileNotFoundError:

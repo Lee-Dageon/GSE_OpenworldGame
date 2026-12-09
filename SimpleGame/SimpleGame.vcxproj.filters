@@ -155,6 +155,8 @@
     <ClInclude Include="CombatSkills.h"><Filter>헤더 파일\Gameplay</Filter></ClInclude>
     <ClInclude Include="NpcActivities.h"><Filter>헤더 파일\Gameplay</Filter></ClInclude>
     <ClInclude Include="AdventureLife.h"><Filter>헤더 파일\Gameplay</Filter></ClInclude>
+    <ClInclude Include="NaturalDisasterState.h"><Filter>헤더 파일\Gameplay</Filter></ClInclude>
+    <ClInclude Include="NaturalDisasters.h"><Filter>헤더 파일\Gameplay</Filter></ClInclude>
     <ClInclude Include="WeaponMastery.h"><Filter>헤더 파일\Gameplay</Filter></ClInclude>
     <ClInclude Include="WorldMonitor.h"><Filter>헤더 파일\Game State</Filter></ClInclude>
     <ClInclude Include="EcologySystem.h"><Filter>헤더 파일\Gameplay</Filter></ClInclude>

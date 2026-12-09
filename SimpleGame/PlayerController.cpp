@@ -4,6 +4,7 @@
 #include "WorldLayout.h"
 #include "RegionSystem.h"
 #include "RegionalEquipment.h"
+#include "NaturalDisasterState.h"
 
 #include <algorithm>
 #include <cmath>
@@ -57,7 +58,7 @@ void UpdateMovement(GameState &state, float deltaTime, float dodgeAtFrameStart)
         const float speed=state.horse.mounted ? GameConstants::Horse::Speed :
             (state.sprint ? GameConstants::Player::SprintSpeed : GameConstants::Player::WalkSpeed);
         const float lightArmor=!state.horse.mounted && !state.sprint && state.equippedArmor==0 ? 1.12f : 1.0f;
-        advance(input,(dt-rollTime)*speed*slow*weather*lightArmor);
+        advance(input,(dt-rollTime)*speed*slow*weather*lightArmor*NaturalDisasters::MovementFactor(state,state.player));
     }
     state.moving=state.player.x!=previous.x || state.player.z!=previous.z;
 }

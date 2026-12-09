@@ -4,6 +4,7 @@
 #include "HarvestSystem.h"
 #include "WildlifeSystem.h"
 #include "LootTable.h"
+#include "NaturalDisasterState.h"
 
 namespace NpcActivities
 {
@@ -21,6 +22,7 @@ inline const wchar_t *PreferenceName(const NpcState &n)
 inline const char *Status(const NpcState &n)
 {
     if (n.health<=0) return "incapacitated";
+    if (n.work.evacuating) return n.work.activity==NpcActivity::Sheltered ? "sheltered" : "evacuating";
     if (n.work.talking) return "talking";
     switch (n.work.activity)
     {
@@ -106,7 +108,7 @@ inline bool Choose(GameState &s,NpcState &n,size_t index)
                     w.inventory.Count(item)>Inventory::MaxStack-amount) continue;
                 p=node.position;
             }
-            if (Navigation::Distance(n.home,p)>WorkRadius) continue;
+            if (NaturalDisasters::Unsafe(s,p) || Navigation::Distance(n.home,p)>WorkRadius) continue;
             const float score=Navigation::Distance(n.position,p)+static_cast<float>((i+index*7)%11)*.3f;
             if (score<distance) { best=static_cast<int>(i); distance=score; }
         }
@@ -123,14 +125,19 @@ inline bool Choose(GameState &s,NpcState &n,size_t index)
 }
 inline bool Travel(GameState &s,NpcState &n,Vec2 destination,float dt)
 {
-    const float distance=Navigation::Distance(n.position,destination);
+    float distance=Navigation::Distance(n.position,destination);
     if (distance<=1.5f && WorldLayout::ClearLine(n.position,destination))
     {
         n.work.stalled=0;
         if (distance>.001f) n.facing={(destination.x-n.position.x)/distance,(destination.z-n.position.z)/distance};
         return true;
     }
-    if (distance<=18) n.target=destination;
+    const Vec2 original=destination;
+    destination=NaturalDisasters::TravelTarget(s,n.position,destination);
+    distance=Navigation::Distance(n.position,destination);
+    if (distance<.01f) { n.moving=false; n.work.stalled=0; return false; }
+    if (Navigation::Distance(original,destination)>.01f) { n.target=destination; }
+    else if (distance<=18) n.target=destination;
     else if (Navigation::Distance(n.position,n.target)<.5f)
     {
         // Bounded local navigation is advanced in waypoints for distant work sites.
@@ -144,7 +151,9 @@ inline bool Travel(GameState &s,NpcState &n,Vec2 destination,float dt)
     }
     const Vec2 before=n.position;
     const float speed=n.work.task==2 && n.work.target>=0 ? 4.4f : 2.4f;
-    n.moving=Navigation::Move(s.world,n.position,n.target,dt*speed,dt,n.work.route);
+    n.moving=Navigation::Move(s.world,n.position,n.target,dt*speed*NaturalDisasters::MovementFactor(s,n.position),dt,n.work.route);
+    if (!NaturalDisasters::Unsafe(s,before) && NaturalDisasters::CrossesDanger(s,before,n.position))
+    { n.position=before; n.target=before; n.work.route={}; n.moving=false; }
     if (n.moving)
     {
         const float moved=Navigation::Distance(before,n.position);
@@ -157,7 +166,7 @@ inline bool Travel(GameState &s,NpcState &n,Vec2 destination,float dt)
 inline void UpdateOne(GameState &s,size_t index,float dt)
 {
     auto &n=s.npcs[index]; auto &w=n.work;
-    if (w.expedition) return;
+    if (w.expedition || w.evacuating) return;
     n.moving=false; w.talking=false; w.cooldown=std::max(0.0f,w.cooldown-dt);
     if (n.wanderSeed==0)
     {
@@ -168,7 +177,9 @@ inline void UpdateOne(GameState &s,size_t index,float dt)
     }
     if (n.health<=0) { ReturnHome(s,n,index); w.activity=NpcActivity::Incapacitated; return; }
     if (NpcSystem::Role(n)==0) { w.activity=NpcActivity::Idle; return; }
-    if (Navigation::Distance(n.position,s.player)<1.6f)
+    w.conversationTime=std::max(0.0f,w.conversationTime-dt);
+    if (Navigation::Distance(n.position,s.player)>=GameConstants::Npc::InteractRange) w.conversationTime=0;
+    if (w.conversationTime>0)
     {
         w.talking=true;
         const float distance=Navigation::Distance(n.position,s.player);

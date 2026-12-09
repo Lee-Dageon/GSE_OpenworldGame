@@ -52,7 +52,12 @@ int main()
     const Vec2 before = state.npcs[villager].position;
     state.player = {before.x + .5f, before.z};
     manager.UpdateGame(.05f);
-    assert(!state.npcs[villager].moving && Distance(before, state.npcs[villager].position) == 0);
+    assert(!state.npcs[villager].work.talking);
+    state.player=state.npcs[villager].position;
+    NpcSystem::Interact(state,state.npcs[villager]);
+    const auto conversationPosition=state.npcs[villager].position;
+    manager.UpdateGame(.05f);
+    assert(!state.npcs[villager].moving && Distance(conversationPosition,state.npcs[villager].position)==0);
     state.inventoryOpen = true;
     const auto paused = state.npcs;
     for (int frame = 0; frame < 20; ++frame) manager.UpdateGame(.05f);
@@ -61,5 +66,5 @@ int main()
         assert(Distance(paused[i].position, state.npcs[i].position) == 0);
         assert(paused[i].phase == state.npcs[i].phase);
     }
-    std::cout << "NPC work travel, collision, elder, conversation distance and inventory pause passed\n";
+    std::cout << "NPC work travel, collision, elder, explicit conversation and inventory pause passed\n";
 }

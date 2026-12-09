@@ -2,6 +2,7 @@
 #include "JourneySystem.h"
 #include "NpcActivities.h"
 #include "WeaponMastery.h"
+#include "NaturalDisasters.h"
 
 // Optional adventures use the existing ID-based v3 progress store.
 namespace AdventureLife
@@ -75,7 +76,7 @@ inline std::wstring StartExpedition(GameState &s)
     if (!JourneySystem::Place(s.world,guard)) return L"원정지에 안전한 사건 배치를 찾지 못했습니다. 다시 준비해 주세요.";
     NpcActivities::ReturnHome(s,n,static_cast<size_t>(index));
     n.home=home; n.work.expedition=true; n.work.activity=NpcActivity::ToResource;
-    n.work.talking=false;
+    n.work.talking=false; n.work.conversationTime=0;
     if (n.wanderSeed==0) n.wanderSeed=static_cast<std::uint32_t>(index+1)*747796405u;
     n.work.task=0; n.work.target=nearest; n.work.cooldown=0; n.target=n.position;
     auto &site=Record(s,"ore_site"); site.position=node.position; site.health=node.kind;
@@ -245,7 +246,7 @@ inline void Update(GameState &s,float dt)
         if (s.health<health) { s.playerHitTime=.3f; s.playerSlowTime=.5f; }
     }
     const int stage=Count(s,"expedition"),index=Doran(s);
-    if (stage>=1 && stage<=3 && index>=0)
+    if (stage>=1 && stage<=3 && index>=0 && !s.npcs[index].work.evacuating)
     {
         auto &n=s.npcs[index]; n.work.expedition=true; n.work.talking=false; n.moving=false;
         if (n.wanderSeed==0) n.wanderSeed=static_cast<std::uint32_t>(index+1)*747796405u;
@@ -388,6 +389,7 @@ inline std::vector<std::pair<Vec2,std::wstring>> Markers(const GameState &s)
 }
 inline std::wstring Action(GameState &s,int option)
 {
+    if (s.adventurePage==3) return NaturalDisasters::Action(s,option);
     if (s.adventurePage==0)
     {
         if (option==1) return StartExpedition(s);
@@ -409,6 +411,7 @@ inline std::wstring Action(GameState &s,int option)
 }
 inline std::vector<std::wstring> Lines(const GameState &s)
 {
+    if (s.adventurePage==3) return NaturalDisasters::Lines(s);
     const wchar_t *stages[]={L"준비",L"광맥으로 이동",L"채굴 중",L"귀가 중",L"보상 대기",L"중단 · 재준비"};
     if (s.adventurePage==0)
         return {L"마을 신뢰 "+std::to_wstring(Count(s,"village_trust"))+L" · 도란 친밀도 "+std::to_wstring(Count(s,"doran_friendship"))+L" · 교역소 "+std::to_wstring(Count(s,"market_level"))+L"단계",
@@ -423,7 +426,9 @@ inline std::vector<std::wstring> Lines(const GameState &s)
             L"6  세라 지원: 약초 2 + 산딸기 2 → 물약 2",
             L"7  가람 지원: 생고기 3 + 가죽 2 → 단단한 뼈 2",
             L"8  보리 지원: 식물 섬유 4 + 산딸기 2 → 목재 3",
-            L"주민 요청은 하루 한 번 · 주화·경험치·각 주민 친밀도"};
+            L"주민 요청은 하루 한 번 · 주화·경험치·각 주민 친밀도",
+            L"장거리 이동: H 말 호출/하차 · 길목 야영지에서 E 등록",
+            L"V: 등록 야영지에서 마을 귀환 / 마을에서 목표 근처 야영지로 이동"};
     if (s.adventurePage==1)
         return {L"소문 확인 "+std::to_wstring(Count(s,"rumors_completed"))+L" · 정예 도전 "+std::to_wstring(Count(s,"elites_completed"))+L"회 완료",
             L"1  미발견 보물 소문 추적 · 지도 표식에서 E 조사",

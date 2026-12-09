@@ -93,6 +93,13 @@ void DrawWeather()
 {
     const auto &s=g_GameState;
     const float cycle=static_cast<float>(std::fmod(s.worldTime,600.0)/600);
+    if (NaturalDisasters::Threat(s))
+    {
+        const std::wstring alert=std::wstring(NaturalDisasters::Name(s))+L" · "+NaturalDisasters::PhaseName(s)+L" · "+std::to_wstring(static_cast<int>(NaturalDisasters::Timer(s,"state")))+L"초 · N 재난과 복구";
+        g_Renderer->DrawLabel(s.width*.5f,s.height-100*GameUiScale(s.width,s.height),alert.c_str(),1,.7f,.3f,.65f*GameUiScale(s.width,s.height),1,true);
+    }
+    if (NaturalDisasters::Kind(s)==NaturalDisasters::Storm && NaturalDisasters::Timer(s,"flash")>0)
+        g_Renderer->DrawSolidRect(0,0,static_cast<float>(s.width),static_cast<float>(s.height),0,1,1,1,.15f);
     const float night=std::max(0.0f,-std::sin(cycle*6.2831853f))*.32f;
     if (night>0) g_Renderer->DrawSolidRect(0,0,static_cast<float>(s.width),static_cast<float>(s.height),0,.025f,.04f,.15f,night);
     if (s.weather==3) g_Renderer->DrawSolidRect(0,0,static_cast<float>(s.width),static_cast<float>(s.height),0,.7f,.44f,.12f,.09f);
@@ -160,7 +167,7 @@ void DrawAdventureBook()
     const auto label=[&](float y,const std::wstring &text,float size,float r=1,float g=.91f,float b=.73f) {
         g_Renderer->DrawLabel(cx,y,text.c_str(),r,g,b,size,1,true);
     };
-    const wchar_t *pages[]={L"마을과 원정",L"소문과 도전",L"무기 성장"};
+    const wchar_t *pages[]={L"마을과 원정",L"소문과 도전",L"무기 성장",L"재난과 복구"};
     label(cy+height*.5f-std::max(28.0f,35*scale),L"모험 수첩 · "+std::wstring(pages[s.adventurePage]),std::max(.95f,1.15f*scale));
     const size_t limit=static_cast<size_t>(std::max(8.0f,(width-32)/(18*font)));
     const auto wrap=[limit](const std::wstring &text) {
@@ -354,6 +361,8 @@ void RenderScene()
     }
     if (!RepeatRescueSystem::Active(g_GameState))
         AdventureLife::Target(g_GameState,uiState.objectiveTarget,uiState.objective);
+    if (NaturalDisasters::Target(g_GameState,uiState.objectiveTarget,uiState.objective))
+        uiState.hasObjectiveTarget=true;
     if (!BossIntro::Active(g_GameState) && g_GameState.prologueTime<0) DrawGameUi(*g_Renderer, uiState);
     if (!BossIntro::Active(g_GameState) && g_GameState.combo > 1 && g_GameState.comboTime > 0)
     {

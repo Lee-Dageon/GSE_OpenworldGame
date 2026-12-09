@@ -82,6 +82,13 @@ class MonitorServerCheck(unittest.TestCase):
                 server.shutdown()
                 worker.join(timeout=3)
 
+    def test_natural_disaster_payload(self):
+        disaster = {"kind": "홍수", "phase": "경보·대피", "evacuating": 3, "sheltered": 2}
+        self.write(natural_disaster=disaster)
+        self.assertEqual(monitor.read_state(self.path)["snapshot"]["natural_disaster"], disaster)
+        self.write(natural_disaster=[])
+        self.assertEqual(monitor.read_state(self.path)["status"], "error")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

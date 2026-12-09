@@ -58,6 +58,17 @@ async function main() {
   assert.match(text(get('adventure')),/채굴 중/);
   assert.match(text(get('adventure')),/함께 호위/);
   assert.match(text(get('adventure')),/1 \/ 2 \/ 0/);
+  fixture.natural_disaster={kind:'홍수',phase:'경보·대피',phase_id:1,remaining_seconds:12,center:{x:45,z:39},shelter:{x:0,z:-2.5},radius:34,evacuating:3,sheltered:2,village_damage:15,resources_affected:4,npcs_injured:1,animals_lost:0,aid_supplied:true,completed:2,repairs:1};
+  fixture.npcs[0].status='evacuating';
+  await vm.runInContext('poll()',context);
+  assert.match(text(get('disaster')),/홍수 \/ 경보·대피/);
+  assert.match(text(get('disaster')),/12.0초/);
+  assert.match(text(get('disaster')),/3 \/ 2/);
+  assert.match(text(get('disaster')),/지원 완료/);
+  assert.match(text(get('npcs')),/재난 대피 중/);
+  fixture.npcs[0].status='sheltered';
+  await vm.runInContext('poll()',context);
+  assert.match(text(get('npcs')),/대피 완료/);
   assert.match(text(get('activity-events')),/광석 <script> 3개 획득/);
   get('search').value='장로'; get('search').handlers.input();
   assert.equal(get('npc-shown').textContent,'1명');

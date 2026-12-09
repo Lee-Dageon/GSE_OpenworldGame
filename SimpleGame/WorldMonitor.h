@@ -228,7 +228,23 @@ inline std::string Snapshot(const GameState &s)
         << ",\"rumors_completed\":" << AdventureLife::Count(s,"rumors_completed")
         << ",\"elites_completed\":" << AdventureLife::Count(s,"elites_completed")
         << ",\"selected_mastery\":" << WeaponMastery::Selected(s) << ",\"mastery_levels\":["
-        << WeaponMastery::Level(s,0) << ',' << WeaponMastery::Level(s,1) << ',' << WeaponMastery::Level(s,2) << "]}}";
+        << WeaponMastery::Level(s,0) << ',' << WeaponMastery::Level(s,1) << ',' << WeaponMastery::Level(s,2) << "]}";
+    int evacuating=0,sheltered=0;
+    for (const auto &n:s.npcs) if (n.health>0 && n.work.evacuating)
+        { if (n.work.activity==NpcActivity::Sheltered) ++sheltered; else ++evacuating; }
+    out << ",\"natural_disaster\":{\"kind\":" << Quote(Text(NaturalDisasters::Name(s)))
+        << ",\"phase\":" << Quote(Text(NaturalDisasters::PhaseName(s))) << ",\"phase_id\":" << NaturalDisasters::Phase(s)
+        << ",\"remaining_seconds\":"; Number(out,NaturalDisasters::Timer(s,"state"));
+    out << ",\"center\":"; position(out,NaturalDisasters::Center(s));
+    out << ",\"shelter\":"; position(out,NaturalDisasters::Shelter(s));
+    out << ",\"radius\":"; Number(out,NaturalDisasters::Radius(s));
+    out << ",\"evacuating\":" << evacuating << ",\"sheltered\":" << sheltered
+        << ",\"village_damage\":" << NaturalDisasters::Value(s,"damage")
+        << ",\"resources_affected\":" << NaturalDisasters::Value(s,"resource_losses")
+        << ",\"npcs_injured\":" << NaturalDisasters::Value(s,"npc_injured")
+        << ",\"animals_lost\":" << NaturalDisasters::Value(s,"animal_losses")
+        << ",\"aid_supplied\":" << (NaturalDisasters::Find(s,"aid") && NaturalDisasters::Find(s,"aid")->collected ? "true" : "false")
+        << ",\"completed\":" << NaturalDisasters::Value(s,"completed") << ",\"repairs\":" << NaturalDisasters::Value(s,"repairs") << "}}";
     return out.str();
 }
 

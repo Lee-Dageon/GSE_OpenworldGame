@@ -16,6 +16,26 @@
 #include <cassert>
 #include <iostream>
 
+namespace
+{
+void EscortToSafety(GameState &state,GameManager &game)
+{
+    // This progression fixture isolates following; combat and threat handling have separate checks.
+    auto fields=std::move(state.fieldMonsters);
+    state.fieldMonsters.clear();
+    game.HandleCommand(GameCommand::Interact);
+    const int before=state.storyStep;
+    const auto goal=StorySystem::Target(state);
+    for (int frame=0;frame<1000 && state.storyStep==before;++frame)
+    {
+        state.keys={}; state.sprint=false;
+        if (state.player.x<goal.x-.5f) state.keys['w']=state.keys['d']=true;
+        game.UpdateGame(.05f);
+    }
+    state.keys={}; state.fieldMonsters=std::move(fields);
+}
+}
+
 int main()
 {
     GameState miner = CreateInitialGameState();
@@ -332,9 +352,7 @@ int main()
             debugGame.UpdateGame(0);
             break;
         case GameContent::StoryAction::Rescue:
-            debugGame.HandleCommand(GameCommand::Interact);
-            debug.player=StorySystem::Target(debug);
-            for (int i=0;i<100 && debug.storyStep==before;++i) debugGame.UpdateGame(.05f);
+            EscortToSafety(debug,debugGame);
             break;
         case GameContent::StoryAction::Investigate:
         case GameContent::StoryAction::Report:
@@ -415,9 +433,7 @@ int main()
             game.UpdateGame(0);
             break;
         case GameContent::StoryAction::Rescue:
-            game.HandleCommand(GameCommand::Interact);
-            state.player=StorySystem::Target(state);
-            for (int i=0;i<100 && state.storyStep==before;++i) game.UpdateGame(.05f);
+            EscortToSafety(state,game);
             break;
         case GameContent::StoryAction::Investigate:
         case GameContent::StoryAction::Report:

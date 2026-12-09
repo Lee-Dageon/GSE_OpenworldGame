@@ -39,7 +39,7 @@ GameCommand OnKeyDown(GameState &state, unsigned char key, bool shiftHeld)
     case 'o': return repeated ? GameCommand::None : GameCommand::SortInventory;
     case 'x': return repeated ? GameCommand::None : GameCommand::DiscardItem;
     case 'b': return repeated ? GameCommand::None : GameCommand::DepositItem;
-    case 'v': return repeated ? GameCommand::None : GameCommand::WithdrawItem;
+    case 'v': return repeated ? GameCommand::None : state.inventoryOpen ? GameCommand::WithdrawItem : GameCommand::FastTravel;
     case 't': return repeated ? GameCommand::None : GameCommand::EquipWeapon;
     case 'y': return repeated ? GameCommand::None : GameCommand::EquipArmor;
     case 'f': return repeated ? GameCommand::None : GameCommand::CraftStyles;
@@ -68,7 +68,7 @@ GameCommand OnKeyDown(GameState &state, unsigned char key, bool shiftHeld)
     case 'r':
         return repeated ? GameCommand::None : GameCommand::CraftHunterArmor;
     case 'e':
-        return GameCommand::Interact;
+        return repeated ? GameCommand::None : GameCommand::Interact;
     case 'q':
         return GameCommand::UsePotion;
     case ' ':

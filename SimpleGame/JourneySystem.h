@@ -96,19 +96,31 @@ inline void BeginFight(GameState &s,const Site &site)
         Place(s.world,o.position); o.health=i==0 ? 12 : 24; o.timer=1;
     }
 }
+inline const Site *TravelCamp(const GameState &s)
+{
+    const bool village=InventoryActions::AtStorage(s);
+    const Vec2 goal=village ? StorySystem::Target(s) : s.player;
+    const Site *best=nullptr; float nearest=village ? 1e9f : 2.3f;
+    for (const auto &site:Sites()) if (site.kind==5 && Done(s,site.id) && Safe(s,site.position))
+    {
+        const float d=std::hypot(goal.x-site.position.x,goal.z-site.position.z);
+        if (d<nearest && (village || WorldLayout::ClearLine(s.player,site.position))) { nearest=d; best=&site; }
+    }
+    return best;
+}
+inline const wchar_t *Travel(GameState &s)
+{
+    const auto *camp=TravelCamp(s);
+    if (!camp) return L"빠른 이동: 야영지에서 E로 먼저 등록한 뒤 V · 마을과 등록 야영지 사이에서 이용하세요.";
+    const bool village=InventoryActions::AtStorage(s);
+    const Vec2 target=village ? camp->position : s.world.elder;
+    if (!Safe(s,target)) return L"이동할 곳이 막혀 있습니다. 현재 위치를 유지합니다.";
+    s.player=target; s.moving=false;
+    return village ? L"목표 근처의 등록 야영지로 이동했습니다. H 말 호출 · 야영지에서 V 마을 귀환" :
+        L"마을로 귀환했습니다. E 의뢰·보고 · V 목표 근처 등록 야영지로 이동";
+}
 inline const wchar_t *Interact(GameState &s)
 {
-    if (s.sprint && InventoryActions::AtStorage(s))
-    {
-        const Site *best=nullptr; float nearest=1e9f;
-        const Vec2 goal=StorySystem::Target(s);
-        for (const auto &site:Sites()) if (site.kind==5 && Done(s,site.id) && Safe(s,site.position))
-        {
-            const float d=std::hypot(goal.x-site.position.x,goal.z-site.position.z);
-            if (d<nearest) { nearest=d; best=&site; }
-        }
-        if (best) { s.player=best->position; return L"발견한 야영지로 복귀했습니다. 현재 목표 가까운 야영지를 선택했습니다."; }
-    }
     const Site *nearest=nullptr; float nearestDistance=2.3f;
     for (const auto &site:Sites())
     {
@@ -125,9 +137,8 @@ inline const wchar_t *Interact(GameState &s)
         if (site.kind==4) { o.collected=true; s.message=L"거대한 발톱과 고대 신호가 다음 목적지를 가리킵니다: "+site.destination; return s.message.c_str(); }
         if (site.kind==5)
         {
-            if (s.sprint && o.collected && Safe(s,s.world.elder)) { s.player=s.world.elder; return L"발견한 야영지에서 마을로 귀환 · 장로 옆 Shift+E로 다시 출발"; }
             if (!o.collected) { o.collected=true; s.health=std::min(s.maxHealth,s.health+20); }
-            return L"야영지 발견 · Shift+E 마을 귀환 / 장로 옆 Shift+E 현재 목표 근처 야영지로 복귀";
+            return L"야영지 등록 · V 마을 귀환 / 장로 옆 V 목표 근처 야영지로 이동 · H 말 호출";
         }
         if (site.kind==2 || site.kind==3)
         {
@@ -215,8 +226,11 @@ inline bool Attack(GameState &s,float range,int power,Vec2 &where,int &damage)
 }
 inline const wchar_t *Hint(const GameState &s)
 {
+    if (TravelCamp(s)) return InventoryActions::AtStorage(s) ? L"E 의뢰·보고 · V 목표 근처 등록 야영지로 이동" :
+        L"E 야영지 확인 · V 마을 귀환";
     for (const auto &site:Sites()) if (Safe(s,site.position) && std::hypot(s.player.x-site.position.x,s.player.z-site.position.z)<5)
-        return L"E 길목 조사/보상 · Shift+E 안전길/야영지 귀환 · 사건은 지나쳐도 됩니다.";
+        return site.kind==5 ? L"E 야영지 등록 · 등록 후 V 마을 귀환 · H 말 호출" :
+            L"E 길목 조사/보상 · Shift+E 안전길 선택 · V 등록 야영지 이동";
     return nullptr;
 }
 }

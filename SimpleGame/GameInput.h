@@ -18,7 +18,7 @@ enum class GameCommand
     SelectPrevious, SelectNext, SortInventory, DiscardItem, DepositItem, WithdrawItem,
     EquipWeapon, EquipArmor, CraftStyles, SwitchStyle, Journal, BuildBase,
     ChooseThird, ChooseFourth, Rest, ChooseSixth, ChooseSeventh, ChooseEighth, ChooseNinth,
-    CallHorse, UseSkill, ToggleCharm, AdventureBook
+    CallHorse, UseSkill, ToggleCharm, AdventureBook, FastTravel
 };
 
 namespace GameInput

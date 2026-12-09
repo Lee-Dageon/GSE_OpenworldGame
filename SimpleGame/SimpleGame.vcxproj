@@ -180,6 +180,8 @@
     <ClInclude Include="NpcSystem.h" />
     <ClInclude Include="NpcActivities.h" />
     <ClInclude Include="AdventureLife.h" />
+    <ClInclude Include="NaturalDisasterState.h" />
+    <ClInclude Include="NaturalDisasters.h" />
     <ClInclude Include="WeaponMastery.h" />
     <ClInclude Include="WorldMonitor.h" />
     <ClInclude Include="NpcRosterFrames.h" />
