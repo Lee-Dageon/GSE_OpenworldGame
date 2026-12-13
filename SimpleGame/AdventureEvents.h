@@ -104,6 +104,8 @@ inline const wchar_t *StartRaid(GameState &s)
 }
 inline void Update(GameState &s,float dt)
 {
+    // Corpses keep settling after the raid enters its report stage.
+    for (auto &f:s.eventMonsters) MonsterSystem::UpdateTimers(f.monster,dt);
     const auto frost=s.regionProgress.find("frost_reach");
     if (frost!=s.regionProgress.end() && frost->second.finished && InventoryActions::AtStorage(s) && s.worldEventStage==0)
     {
@@ -134,7 +136,6 @@ inline void Update(GameState &s,float dt)
     for (auto &f:s.eventMonsters)
     {
         if (f.monster.health<=0) continue;
-        MonsterSystem::UpdateTimers(f.monster,dt);
         MonsterSystem::UpdateWorldCombat(f.monster,s.world,s.player,s.dodge,dt,s.health,s.defense);
     }
     if (s.worldEventKills>=2) { s.worldEventStage=3; s.message=L"마을 방어 성공 · 장로에게 J/2로 보고"; s.messageTime=6; }

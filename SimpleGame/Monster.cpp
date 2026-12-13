@@ -231,7 +231,7 @@ void UpdateTimers(MonsterState &monster, float deltaTime)
     monster.chatRageTime = std::max(0.0f, monster.chatRageTime - deltaTime);
     monster.chatArmorBreakTime = std::max(0.0f, monster.chatArmorBreakTime - deltaTime);
 
-    if (monster.deathTime > 0)
+    if (monster.health <= 0)
     {
         monster.deathTime += deltaTime;
     }

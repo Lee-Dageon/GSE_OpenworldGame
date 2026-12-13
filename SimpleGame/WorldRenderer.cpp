@@ -25,6 +25,7 @@
 #include "WorldStreaming.h"
 #include "RegionSystem.h"
 #include "BoarDeathFrames.h"
+#include "AnimalDeathSprites.h"
 #include "ChatacabraHDFrames.h"
 #include "AnimalHitFrames.h"
 #include "BossIntro.h"
@@ -213,6 +214,7 @@ WorldRenderer::WorldRenderer(Renderer &renderer) : m_Renderer(renderer)
     m_BoarLootTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/Items/boar-loot-v1.png");
     m_AnimalCarcassTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/Animals/carcasses-v1.png");
     m_BoarDeathTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/Animals/boar-death-v1.png");
+    for (int i=0;i<2;++i) m_MonsterDeathTextures[i]=m_Renderer.LoadTexture(AnimalDeathSprites::Files[i]);
     m_QuestGlimmerTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/Effects/quest-glimmer.png");
     m_DesertPropsTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/World/desert-props-v1.png");
     m_DesertSandTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/World/desert-sand-v1.png");
@@ -330,7 +332,7 @@ WorldRenderer::WorldRenderer(Renderer &renderer) : m_Renderer(renderer)
                                  m_ElderTexture, m_NoticeBoardTexture, m_RockTexture, m_PineTexture,
                                  m_NpcTextures[0], m_NpcTextures[1], m_HouseVariants[0], m_HouseVariants[1],
                                  m_CampfireTexture, m_GeneralWalkTexture, m_GeneralRunTexture, m_GeneralAttackTexture, m_GeneralRollTexture, m_JourneyTexture,
-                                 m_PixelAnimalTextures[0], m_PixelAnimalTextures[1], m_PixelAnimalTextures[2],
+                                 m_PixelAnimalTextures[0], m_PixelAnimalTextures[1], m_PixelAnimalTextures[2], m_MonsterDeathTextures[0], m_MonsterDeathTextures[1],
                                  m_Chapter1BoarTextures[0], m_Chapter1BoarTextures[1], m_Chapter1BoarTextures[2], m_PlayerHitTexture,
                                  m_AttackHitTextures[0], m_AttackHitTextures[1], m_AttackHitTextures[2], m_BoarLootTexture, m_SearchTexture, m_AnimalCarcassTexture, m_AncientGuardianTexture, m_PixelSceneryTexture,
                                  m_ChatAttackTextures[0], m_ChatAttackTextures[1], m_ChatAttackTextures[2], m_ChatImpactTextures[0], m_ChatImpactTextures[1], m_ChatDeathTexture, m_BoarDeathTexture})
@@ -345,6 +347,7 @@ WorldRenderer::WorldRenderer(Renderer &renderer) : m_Renderer(renderer)
 
 WorldRenderer::~WorldRenderer()
 {
+    for (auto texture:m_MonsterDeathTextures) if (texture) glDeleteTextures(1,&texture);
     for (auto texture : {m_HorseTexture, m_MountedTexture, m_HorseIdleTexture, m_MountedIdleTexture})
         if (texture) glDeleteTextures(1, &texture);
     for (auto texture : m_AnimalHitTextures)
@@ -671,16 +674,17 @@ void WorldRenderer::DrawPixelPlayer(const GameState &state) const
 bool WorldRenderer::DrawPixelAnimal(Vec2 position, int species, Vec2 facing, int frame,
                                     float height, bool fallen) const
 {
+    if (fallen) return DrawAnimalDeath(position,species,facing,height);
     const unsigned int texture = m_PixelAnimalTextures[species];
     if (texture == 0)
         return false;
     const float dx = facing.x - facing.z, dy = (facing.x + facing.z) * .5f;
     const int direction = std::abs(dx) > std::abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 0 : 3);
     const Vec2 screen = ToScreen(position);
-    const float displayHeight = fallen ? height * .45f : height;
-    const float tint = fallen ? .6f : 1.0f;
-    DrawShadow(position, height * .55f, fallen ? 12.0f : 9.0f);
-    const int pose = fallen ? 1 : frame % 4;
+    const float displayHeight = height;
+    const float tint = 1.0f;
+    DrawShadow(position, height * .55f, 9.0f);
+    const int pose = frame % 4;
     const auto pivot = PixelAnimalFrames::Pivots[species][pose][direction];
     m_Renderer.DrawSprite(texture, screen.x + (.5f - pivot.x) * height,
                           screen.z + (pivot.y - .5f) * displayHeight,
@@ -828,6 +832,80 @@ bool WorldRenderer::DrawChapter1Boar(const MonsterState &monster) const
                           height, height, Frame(action, elapsed), direction, 6, 4,
                           1, 1, 1, 1, 0, 0, 0, 1, 1, .5f);
     return true;
+}
+
+void WorldRenderer::DrawCorpseFrame(Vec2 position,unsigned int texture,int x,int y,int width,int height,
+                                    int textureWidth,int textureHeight,float size,float red,float green) const
+{
+    const auto p=ToScreen(position);
+    const float scale=size*.85f/std::max(width,height);
+    DrawShadow(position,size*.5f,8);
+    m_Renderer.SetSpriteFlash(0);
+    m_Renderer.DrawSprite(texture,p.x,p.z+height*scale*.45f,width*scale,height*scale,
+        x,y,textureWidth,textureHeight,1,red,green,1,0,0,0,static_cast<float>(width),static_cast<float>(height),.5f);
+}
+bool WorldRenderer::DrawAnimalDeath(Vec2 position,int species,Vec2 facing,float height,float elapsed) const
+{
+    if (species<0 || species>4) return false;
+    m_Renderer.SetSpriteFlash(0);
+    if (species>=3)
+    {
+        AnimalState corpse={}; corpse.position=position; corpse.column=species; corpse.facing=facing; corpse.health=0;
+        if (DrawDesertAnimal(corpse)) return true;
+    }
+    else
+    {
+        if (species==1 && DrawBoarDeath(position,facing,height,elapsed)) return true;
+        if (m_AnimalCarcassTexture)
+        {
+            const auto &f=AnimalDeathSprites::Carcasses[species];
+            DrawCorpseFrame(position,m_AnimalCarcassTexture,f.x,f.y,f.width,f.height,
+                AnimalDeathSprites::Width,AnimalDeathSprites::Height,height);
+            return true;
+        }
+    }
+    // Missing textures must never turn a corpse back into a walking animal.
+    const auto p=ToScreen(position);
+    m_Renderer.DrawEffectRect(p.x,p.z+5,height*.7f,height*.18f,0,.25f,.2f,.15f,1,3);
+    return true;
+}
+bool WorldRenderer::DrawMonsterDeath(const MonsterState &monster) const
+{
+    if (monster.health>0) return false;
+    m_Renderer.SetSpriteFlash(0);
+    if (DrawChapter1Boar(monster)) return true;
+    using namespace AnimalDeathSprites;
+    const auto model=MonsterModel(monster);
+    if (model==Model::Chatacabra)
+    {
+        const int direction=ChatacabraFrames::Direction(monster.animationFacing.x,monster.animationFacing.z);
+        const int pose=ChatacabraFrames::DeathPose(monster.deathTime);
+        const auto hd=m_ChatHdTextures[4][direction/4];
+        const auto texture=hd ? hd : m_ChatDeathTexture;
+        if (texture)
+        {
+            const auto f=hd ? ChatacabraHDFrames::Frames[4][pose*8+direction] : ChatacabraFrames::DeathFrames[pose*8+direction];
+            const auto p=ToScreen(monster.position);
+            const float size=monster.definition.spriteHeight*GameConstants::Chatacabra::SpriteScale;
+            const float width=size*f.widthScale,height=size*f.heightScale;
+            DrawShadow(monster.position,size*.275f,30);
+            m_Renderer.DrawSprite(texture,p.x+(.5f-f.x)*width,p.z+(f.y-.5f)*height,width,height,
+                hd ? direction%4 : direction,pose,hd ? 4 : 8,4,1,1,1,1,0,0,0,1,1,.5f);
+            return true;
+        }
+    }
+    else if (model==Model::Predator || model==Model::EcologyGuardian)
+    {
+        const int index=model==Model::Predator ? 0 : 1;
+        if (const auto texture=m_MonsterDeathTextures[index])
+        {
+            const auto &f=Monsters[index][Direction(monster.animationFacing)];
+            DrawCorpseFrame(monster.position,texture,f.x,f.y,f.width,f.height,Width,Height,
+                monster.definition.spriteHeight,1,monster.definition.id=="mutated_guardian" ? .7f : 1);
+            return true;
+        }
+    }
+    return DrawAnimalDeath(monster.position,1,monster.animationFacing,monster.definition.spriteHeight,monster.deathTime);
 }
 
 bool WorldRenderer::DrawRosterNpc(const NpcState &npc) const
@@ -1630,6 +1708,7 @@ void WorldRenderer::RenderWorld(const GameState &state)
                 item.type==DrawType::RegionalEnemy ? regionalEnemies[item.index]->monster : state.eventMonsters[item.index].monster;
             MonsterDrawContext context={&m_Renderer,[this](Vec2 p){return ToScreen(p);},
                 [this,&state,&monster](Vec2 p,int,int,float,float,bool) {
+                    if (DrawMonsterDeath(monster)) return;
                     const Vec2 aim=monster.chatPattern>=0 ? monster.animationFacing : Vec2{state.player.x-p.x,state.player.z-p.z};
                     const unsigned int texture=monster.definition.id=="forest_predator" ? m_PredatorTexture :
                         MonsterSystem::IsEcologyGuardian(monster) ? m_EcologyGuardianTexture : 0;
@@ -1640,12 +1719,14 @@ void WorldRenderer::RenderWorld(const GameState &state)
                         const int row=monster.chatPattern>=0 ? 3 : 1+static_cast<int>(state.time*7)%2;
                         const Vec2 screen=ToScreen(p);
                         DrawShadow(p,size*.25f,10);
-                        m_Renderer.DrawSprite(texture,screen.x,screen.z+size*.38f,size,size*(monster.health<=0 ? .3f : 1),
+                        m_Renderer.DrawSprite(texture,screen.x,screen.z+size*.38f,size,size,
                             column,row,4,4,1,1,monster.definition.id=="mutated_guardian" ? .7f : 1,1);
                     }
                     else DrawPixelAnimal(p,1,aim,static_cast<int>(state.time*7)%4,monster.definition.spriteHeight,monster.health<=0);
                 },state.width,state.height,state.time,Pi};
-            MonsterSystem::Draw(monster,context,monster.health<=0 && item.type!=DrawType::RaidMonster);
+            const bool hasLoot=item.type!=DrawType::RaidMonster &&
+                (item.type!=DrawType::AdventureEnemy || adventureEnemies[item.index].first=="elite_guard");
+            MonsterSystem::Draw(monster,context,monster.health<=0 && hasLoot);
             if (monster.health>0 && monster.chatPattern>=0)
             {
                 const Vec2 target=monster.definition.id=="forest_predator" ? monster.position : monster.chatTarget;
@@ -1885,7 +1966,8 @@ void WorldRenderer::RenderWorld(const GameState &state)
             if (animal.collected) break;
             if (animal.column>=3)
             {
-                DrawDesertAnimal(animal);
+                if (animal.health<=0) DrawAnimalDeath(animal.position,animal.column,animal.facing,animal.column==3 ? 42.0f : 140.0f,animal.deathTime);
+                else DrawDesertAnimal(animal);
                 if (animal.health<=0) DrawLoot(animal.position,LootTable::Animal(animal.column));
                 else if (animal.health<WildlifeSystem::Health(animal.column))
                 {
@@ -1898,16 +1980,9 @@ void WorldRenderer::RenderWorld(const GameState &state)
             }
             if (animal.health <= 0)
             {
-                const Vec2 p=ToScreen(animal.position);
-                const Vec2 facing = animal.facing;
-                const bool boarDeath = animal.column == 1 && DrawBoarDeath(animal.position, facing,
-                    GameConstants::World::BoarSpriteSize, animal.deathTime);
-                if (!boarDeath)
-                {
-                    if (m_AnimalCarcassTexture)
-                        m_Renderer.DrawSprite(m_AnimalCarcassTexture,p.x,p.z+18,90,90,animal.column,0,3,1);
-                    else DrawPixelAnimal(animal.position,animal.column,{1,0},1,90,true);
-                }
+                const float height=animal.column==0 ? GameConstants::World::DeerSpriteSize :
+                    animal.column==1 ? GameConstants::World::BoarSpriteSize : GameConstants::World::SheepSpriteSize;
+                DrawAnimalDeath(animal.position,animal.column,animal.facing,height,animal.deathTime);
                 DrawLoot(animal.position, LootTable::Animal(animal.column));
                 break;
             }
@@ -1945,6 +2020,7 @@ void WorldRenderer::RenderWorld(const GameState &state)
         {
             MonsterDrawContext context = {&m_Renderer, [this](Vec2 p) { return ToScreen(p); },
                                           [this, &state](Vec2 p, int c, int r, float w, float h, bool s) {
+                                              if (DrawMonsterDeath(state.monster)) return;
                                               const Vec2 facing = {state.player.x - p.x, state.player.z - p.z};
                                               const float distance = Distance(p, state.player);
                                               const bool walking = (state.quest == QuestStage::Hunt || StorySystem::IsHunting(state)) &&
@@ -1961,10 +2037,9 @@ void WorldRenderer::RenderWorld(const GameState &state)
                                                   const int row=monster.chatPattern>=0 ? 3 : walking ? 1+static_cast<int>(state.time*7)%2 : 0;
                                                   const float size=monster.definition.spriteHeight;
                                                   const Vec2 screen=ToScreen(p);
-                                                  const bool dead=monster.health<=0;
                                                   DrawShadow(p,size*.28f,12);
-                                                  m_Renderer.DrawSprite(monster.definition.id=="forest_predator" ? m_PredatorTexture : m_EcologyGuardianTexture,screen.x,screen.z+size*(dead ? .12f : .38f),
-                                                      size,size*(dead ? .3f : 1),column,row,4,4,1,
+                                                  m_Renderer.DrawSprite(monster.definition.id=="forest_predator" ? m_PredatorTexture : m_EcologyGuardianTexture,screen.x,screen.z+size*.38f,
+                                                      size,size,column,row,4,4,1,
                                                       monster.definition.id=="mutated_guardian" ? 1 : .8f,
                                                       monster.definition.id=="mutated_guardian" ? .7f : 1,1,0,0,0,1,1,.5f);
                                                   return;

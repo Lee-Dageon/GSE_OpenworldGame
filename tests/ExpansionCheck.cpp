@@ -1,6 +1,7 @@
 #include "../SimpleGame/SaveGame.h"
 #include "../SimpleGame/GameManager.h"
 #include "../SimpleGame/PrologueSystem.h"
+#include "../SimpleGame/BoarDeathFrames.h"
 #include <cassert>
 #include <iostream>
 
@@ -42,6 +43,16 @@ int main()
     assert(s.regions.empty() && s.regionUnloads==1 && s.regionProgress.at("frost_reach").objects.at("frost_stalker").health==hurt);
     s.worldTime+=10; s.player={980,600}; RegionSystem::Stream(s);
     assert(s.regions.at("frost_reach").enemies[0].monster.health==hurt && s.regions.at("frost_reach").gathers[0].timer==80);
+    {
+        auto scene=s;
+        auto &enemy=scene.regions.at("frost_reach").enemies[0];
+        enemy.monster.health=0; enemy.monster.deathTime=0;
+        const auto position=enemy.monster.position;
+        enemy.home={position.x+25,position.z};
+        RegionSystem::Update(scene,.7f);
+        assert(enemy.monster.position.x==position.x && enemy.monster.position.z==position.z);
+        assert(enemy.monster.deathTime>=.7f);
+    }
     assert(RegionSystem::Interact(s)); assert(s.regionProgress.at("frost_reach").started);
     s.inventory.Add(ItemId::FrostHerb,2); AdventureEvents::StartResearch(s);
     int goals=0;
@@ -117,6 +128,8 @@ int main()
         assert(AdventureEvents::AttackRaid(raid,2,100000,p,damage));
     }
     AdventureEvents::Update(raid,0); assert(raid.worldEventStage==3 && raid.worldEventKills==2);
+    AdventureEvents::Update(raid,.7f); // The last kill must finish falling while waiting to report.
+    for (const auto &f:raid.eventMonsters) assert(BoarDeathFrames::Pose(f.monster.deathTime)==3);
     raid.player=raid.world.elder; AdventureEvents::Report(raid); assert(raid.coins==60 && raid.worldEventCompleted==1);
     AdventureEvents::StartRaid(raid); raid.worldEventTime=9.95f; AdventureEvents::Update(raid,.1f);
     raid.worldEventTime=119.95f; AdventureEvents::Update(raid,.1f);

@@ -106,6 +106,23 @@ int main()
     assert(json.find("\"activity_events\":[{")!=std::string::npos);
     assert(json.find("\"inventory\":[{")!=std::string::npos);
     assert(json.find("\"workers\":")!=std::string::npos);
+    auto observed=CreateInitialGameState();
+    for (auto &npc:observed.npcs) npc.health=0;
+    for (int index:{1,2,4})
+    {
+        auto &npc=observed.npcs[index]; npc.health=100;
+        npc.home=npc.position=observed.world.elder; npc.wanderSeed=1;
+    }
+    AdventureLife::Record(observed,"rumor")={observed.world.elder,1,0,false,false};
+    observed.worldEventStage=1;
+    const auto reported=WorldMonitor::Snapshot(observed);
+    assert(reported.find(WorldMonitor::Text(L"채굴 1 · 채집 1 · 사냥 1"))!=std::string::npos);
+    assert(reported.find(WorldMonitor::Text(L"버려진 수레의 보물 소문"))!=std::string::npos);
+    assert(reported.find(WorldMonitor::Text(L"짐승의 마을 습격 경보"))!=std::string::npos);
+    AdventureLife::Record(observed,"rumor").health=0; observed.worldEventStage=0;
+    const auto cleared=WorldMonitor::Snapshot(observed);
+    assert(cleared.find(WorldMonitor::Text(L"버려진 수레의 보물 소문"))==std::string::npos);
+    assert(cleared.find(WorldMonitor::Text(L"짐승의 마을 습격 경보"))==std::string::npos);
     for (int i=0;i<70;++i) NpcActivities::Record(mining,mining.npcs[0],L"기록 한도 검사");
     assert(mining.npcActivityEvents.size()==64);
     assert(mining.npcActivityEvents.back().sequence==mining.npcActivitySequence);

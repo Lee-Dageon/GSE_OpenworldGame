@@ -2,11 +2,22 @@
 #include "../SimpleGame/BoarDeathFrames.h"
 #include "../SimpleGame/LootTable.h"
 #include "../SimpleGame/AnimalHitFrames.h"
+#include "../SimpleGame/AnimalDeathSprites.h"
 #include "../SimpleGame/WildlifeSystem.h"
 #include <cassert>
 
 int main()
 {
+    for (const auto &entry:GameContent::Get().monsters)
+    {
+        const auto monster=MonsterSystem::Create(entry.second,{0,0});
+        using Model=AnimalDeathSprites::Model;
+        const auto model=AnimalDeathSprites::MonsterModel(monster);
+        assert(model==(entry.first=="ancient_guardian" ? Model::Chatacabra : entry.first=="forest_predator" ?
+            Model::Predator : MonsterSystem::IsEcologyGuardian(monster) ? Model::EcologyGuardian : Model::Boar));
+    }
+    assert(AnimalDeathSprites::Direction({-1,-1})==0 && AnimalDeathSprites::Direction({-1,1})==1);
+    assert(AnimalDeathSprites::Direction({1,-1})==2 && AnimalDeathSprites::Direction({1,1})==3);
     assert(AnimalHitFrames::Pose(GameConstants::Feedback::MonsterFlashDuration) == 0);
     assert(AnimalHitFrames::Pose(.001f) == 3);
     Inventory full;
@@ -21,6 +32,12 @@ int main()
     assert(reward.Count(ItemId::RawMeat) == 0);
     assert(BoarDeathFrames::Pose(-1) == 0 && BoarDeathFrames::Pose(0) == 0);
     assert(BoarDeathFrames::Pose(.21f) == 1 && BoarDeathFrames::Pose(100) == 3);
+    auto corpse=MonsterSystem::Create(GameContent::Get().monsters.at("forest_boar"),{0,0});
+    MonsterSystem::UpdateTimers(corpse,1);
+    assert(corpse.deathTime==0); // Living monsters never start a death animation.
+    corpse.health=0; // Death from a restored/indirect state can start with a zero clock.
+    MonsterSystem::UpdateTimers(corpse,.7f);
+    assert(BoarDeathFrames::Pose(corpse.deathTime)==3);
     for (int species=0;species<5;++species)
     {
         auto state=CreateInitialGameState();

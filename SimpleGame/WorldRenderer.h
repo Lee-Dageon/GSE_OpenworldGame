@@ -51,6 +51,10 @@ class WorldRenderer
                          float height, bool fallen = false) const;
     bool DrawChapter1Boar(const MonsterState &monster) const;
     bool DrawBoarDeath(Vec2 position, Vec2 facing, float height, float elapsed) const;
+    bool DrawMonsterDeath(const MonsterState &monster) const;
+    bool DrawAnimalDeath(Vec2 position,int species,Vec2 facing,float height,float elapsed=1) const;
+    void DrawCorpseFrame(Vec2 position,unsigned int texture,int x,int y,int width,int height,
+                         int textureWidth,int textureHeight,float size,float red=1,float green=1) const;
     bool DrawAnimalHit(Vec2 position, int species, Vec2 facing, float height, float remaining) const;
     void DrawLoot(Vec2 position, const LootTable::Drops &drops) const;
     void DrawQuestGlimmer(Vec2 position, float height = 112, float phase = 0) const;
@@ -96,6 +100,7 @@ class WorldRenderer
     unsigned int m_PlayerHitTexture = 0;
     unsigned int m_BoarLootTexture = 0, m_SearchTexture = 0;
     unsigned int m_AnimalCarcassTexture = 0;
+    std::array<unsigned int,2> m_MonsterDeathTextures = {};
     unsigned int m_BoarDeathTexture = 0;
     unsigned int m_QuestGlimmerTexture = 0;
     unsigned int m_DesertPropsTexture = 0, m_DesertSandTexture = 0, m_MiningTexture = 0;

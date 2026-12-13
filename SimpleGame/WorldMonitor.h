@@ -65,7 +65,10 @@ inline std::string Snapshot(const GameState &s)
 {
     std::ostringstream npcs, monsters, regions;
     npcs.imbue(std::locale::classic()); monsters.imbue(std::locale::classic());
-    struct Totals { int population=0, present=0, injured=0, alive=0, working=0, mined=0, gathered=0, hunted=0, items=0; };
+    struct Totals {
+        int population=0, present=0, injured=0, alive=0, working=0, mined=0, gathered=0, hunted=0, items=0;
+        std::array<int,3> preferences={};
+    };
     std::map<std::string, Totals> totals;
     int npcCount=0, npcAlive=0, monsterCount=0, monsterAlive=0, unloadedNpcs=0, unloadedMonsters=0;
     const auto position = [](std::ostream &out, Vec2 p) {
@@ -77,6 +80,7 @@ inline std::string Snapshot(const GameState &s)
         const auto home=Region(n.wanderSeed==0 ? n.position : n.home), current=Region(n.position);
         auto &t=totals[home];
         if (n.health>0) { ++t.population; ++npcAlive; }
+        if (n.health>0 && NpcSystem::Role(n)!=0) ++t.preferences[NpcActivities::Preference(n)];
         if (n.health>0 && n.health<100) ++t.injured;
         if (n.health>0 && n.work.target>=0) ++t.working;
         t.mined+=n.work.mined; t.gathered+=n.work.gathered; t.hunted+=n.work.hunted;
@@ -171,7 +175,26 @@ inline std::string Snapshot(const GameState &s)
         regions << ",\"mood\":";
         if (!loaded) regions << "null";
         else regions << Quote(t.alive>0 ? "threatened" : t.injured>0 ? "injured" : "calm");
-        regions << ",\"mood_source\":\"derived\",\"rumors\":null,\"disposition\":null"
+        regions << ",\"mood_source\":\"derived\",\"rumors\":";
+        if (!loaded) regions << "null";
+        else
+        {
+            std::vector<std::wstring> rumors;
+            const bool village=id==Region(s.world.elder);
+            const auto *rumor=AdventureLife::Find(s,"rumor");
+            if (rumor && rumor->health==1 && (village || id==Region(rumor->position)))
+                rumors.push_back(L"버려진 수레의 보물 소문 · 지도 목표 추적 중");
+            if (village && (s.worldEventStage==1 || s.worldEventStage==2))
+                rumors.push_back(s.worldEventStage==1 ? L"짐승의 마을 습격 경보" : L"마을 방어 진행 중");
+            regions << '[';
+            for (size_t i=0;i<rumors.size();++i) { if (i) regions << ','; regions << Quote(Text(rumors[i])); }
+            regions << ']';
+        }
+        regions << ",\"rumors_source\":\"active_adventures_and_events\",\"disposition\":";
+        if (!loaded) regions << "null";
+        else regions << Quote(Text(L"채굴 "+std::to_wstring(t.preferences[0])+L" · 채집 "+
+            std::to_wstring(t.preferences[1])+L" · 사냥 "+std::to_wstring(t.preferences[2])));
+        regions << ",\"disposition_source\":\"resident_work_preferences\""
                 << ",\"workers\":" << t.working << ",\"items_held\":" << t.items
                 << ",\"mining_completed\":" << t.mined << ",\"gathering_completed\":" << t.gathered
                 << ",\"hunts_completed\":" << t.hunted << '}';

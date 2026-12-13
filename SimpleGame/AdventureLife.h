@@ -202,7 +202,12 @@ inline MonsterState Enemy(const GameState &s,const std::string &id)
     definition.damage=elite ? 18+std::min(20,Count(s,"elite_level"))*2.0f : 12;
     definition.speed=elite ? 1.8f : 1.5f; definition.chaseRange=24;
     auto monster=MonsterSystem::Create(definition,r ? r->position : s.player);
-    if (r) { monster.health=std::clamp(r->health,0,monster.maxHealth); monster.attackCooldown=r->timer; }
+    if (r)
+    {
+        monster.health=std::clamp(r->health,0,monster.maxHealth); monster.attackCooldown=r->timer;
+        // These compact records have no animation clock: restore a settled corpse.
+        if (monster.health<=0) monster.deathTime=4.0f;
+    }
     return monster;
 }
 inline std::wstring Challenge(GameState &s)
@@ -313,7 +318,7 @@ inline bool Attack(GameState &s,float reach,int power,Vec2 &where,int &damage)
     Record(s,nearest).health=monster.health; where=monster.position; damage=before-monster.health;
     if (before>0 && monster.health==0)
     {
-        if (nearest=="expedition_guard") Record(s,nearest).collected=true;
+        AdventureHistory::Hunt(s,nearest,monster.position);
         QuestSystem::AddExperience(s,nearest=="elite_guard" ? 30 : 16);
         Notify(s,L"위협을 쓰러뜨렸습니다. 원정을 계속하거나 시체에서 E로 보상을 받으세요.");
     }

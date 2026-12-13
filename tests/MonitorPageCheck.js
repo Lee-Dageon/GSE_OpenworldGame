@@ -33,8 +33,15 @@ async function main() {
   assert.equal(get('npc-count').textContent,'2');
   assert.equal(get('monster-alive').textContent,'1');
   assert.match(text(get('npcs')),/미라 <img onerror=alert\(1\)>/);
-  assert.match(text(get('regions')),/미구현/);
   assert.match(text(get('regions')),/알 수 없음/);
+  fixture.regions[0].rumors=['버려진 수레 <script> 보물'];
+  fixture.regions[0].disposition='채굴 3 · 채집 2 · 사냥 1';
+  await vm.runInContext('poll()',context);
+  assert.match(text(get('regions')),/버려진 수레 <script> 보물/);
+  assert.match(text(get('regions')),/채굴 3 · 채집 2 · 사냥 1/);
+  fixture.regions[0].rumors=[];
+  await vm.runInContext('poll()',context);
+  assert.match(text(get('regions')),/현재 소문 없음/);
   fixture.npcs[0].status='mining';
   fixture.npcs[0].target='구리 광석';
   fixture.npcs[0].remaining_seconds=2.5;

@@ -3,6 +3,7 @@
 #include "../SimpleGame/GameManager.h"
 #include "../SimpleGame/SaveGame.h"
 #include "../SimpleGame/WorldMonitor.h"
+#include "../SimpleGame/BoarDeathFrames.h"
 #include <cassert>
 #include <iostream>
 
@@ -108,6 +109,22 @@ int main()
     const auto *enemy=AdventureLife::Find(elite,"elite_guard"); assert(enemy && enemy->health>0);
     elite.player=enemy->position; Vec2 where={}; int damage=0;
     assert(AdventureLife::Attack(elite,3,10000,where,damage) && damage>0);
+    for (const char *id:{"elite_guard","expedition_guard"})
+    {
+        auto scenario=Initial();
+        AdventureLife::Record(scenario,id)={scenario.player,1,1,false,true};
+        assert(AdventureLife::Attack(scenario,3,10000,where,damage));
+        assert(!AdventureLife::Find(scenario,id)->collected && AdventureLife::Enemies(scenario).size()==1);
+        assert(AdventureHistory::TotalHunts(scenario)==1);
+        assert(!AdventureLife::Attack(scenario,3,10000,where,damage));
+        assert(AdventureHistory::TotalHunts(scenario)==1);
+        GameState savedHistory;
+        assert(SaveGame::Decode(SaveGame::Encode(scenario),scenario,savedHistory));
+        assert(AdventureHistory::TotalHunts(savedHistory)==1);
+        const auto corpse=AdventureLife::Enemy(scenario,id);
+        assert(corpse.health==0 && BoarDeathFrames::Pose(corpse.deathTime)==3);
+        assert(BoarDeathFrames::Pose(AdventureLife::Enemy(scenario,id).deathTime)==3);
+    }
     elite.inventory.Add(ItemId::AncientCrystal,Inventory::MaxStack);
     const int noSpaceCoins=elite.coins; assert(AdventureLife::Interact(elite));
     assert(!AdventureLife::Find(elite,"elite_guard")->collected && elite.coins==noSpaceCoins);
