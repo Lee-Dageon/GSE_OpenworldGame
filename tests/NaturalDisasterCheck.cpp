@@ -115,9 +115,13 @@ int main()
     assert(ND::Value(restored,"resource_losses")==losses);
     assert(restored.npcs[1].work.evacuating && restored.npcs[1].work.activity==NpcActivity::Sheltered);
     manager.HandleCommand(GameCommand::AdventureBook); manager.HandleCommand(GameCommand::SelectPrevious);
+    assert(saved.adventurePage==4);
+    manager.HandleCommand(GameCommand::SelectPrevious);
     assert(saved.adventurePage==3 && !AdventureLife::Lines(saved).empty());
     const auto remaining=ND::Timer(saved,"state"); manager.UpdateElapsed(1);
     assert(ND::Timer(saved,"state")==remaining);
+    manager.HandleCommand(GameCommand::SelectNext); assert(saved.adventurePage==4);
+    assert(!AdventureLife::Lines(saved).empty());
     manager.HandleCommand(GameCommand::SelectNext); assert(saved.adventurePage==0);
     const auto json=WorldMonitor::Snapshot(saved);
     assert(json.find("\"natural_disaster\":{")!=std::string::npos && json.find("\"evacuating\":")!=std::string::npos);

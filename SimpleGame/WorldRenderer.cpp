@@ -26,6 +26,7 @@
 #include "RegionSystem.h"
 #include "BoarDeathFrames.h"
 #include "AnimalDeathSprites.h"
+#include "WeaponSpriteFrames.h"
 #include "ChatacabraHDFrames.h"
 #include "AnimalHitFrames.h"
 #include "BossIntro.h"
@@ -169,6 +170,8 @@ WorldRenderer::WorldRenderer(Renderer &renderer) : m_Renderer(renderer)
     m_GeneralWalkTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/Characters/hero-general-walk-v2.png");
     m_GeneralRunTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/Characters/hero-general-v3.png");
     m_GeneralAttackTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/Characters/hero-general-attack-v1.png");
+    m_WeaponAttackTextures[0]=m_Renderer.LoadTexture(L"./Assets/PixelArt/Characters/hero-general-spear-v1.png");
+    m_WeaponAttackTextures[1]=m_Renderer.LoadTexture(L"./Assets/PixelArt/Characters/hero-general-bow-v1.png");
     m_GeneralRollTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/Characters/hero-general-roll-v1.png");
     m_HorseTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/Mounts/horse-gallop-v1.png");
     m_MountedTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/Mounts/hero-mounted-v1.png");
@@ -332,6 +335,7 @@ WorldRenderer::WorldRenderer(Renderer &renderer) : m_Renderer(renderer)
                                  m_ElderTexture, m_NoticeBoardTexture, m_RockTexture, m_PineTexture,
                                  m_NpcTextures[0], m_NpcTextures[1], m_HouseVariants[0], m_HouseVariants[1],
                                  m_CampfireTexture, m_GeneralWalkTexture, m_GeneralRunTexture, m_GeneralAttackTexture, m_GeneralRollTexture, m_JourneyTexture,
+                                 m_WeaponAttackTextures[0],m_WeaponAttackTextures[1],
                                  m_PixelAnimalTextures[0], m_PixelAnimalTextures[1], m_PixelAnimalTextures[2], m_MonsterDeathTextures[0], m_MonsterDeathTextures[1],
                                  m_Chapter1BoarTextures[0], m_Chapter1BoarTextures[1], m_Chapter1BoarTextures[2], m_PlayerHitTexture,
                                  m_AttackHitTextures[0], m_AttackHitTextures[1], m_AttackHitTextures[2], m_BoarLootTexture, m_SearchTexture, m_AnimalCarcassTexture, m_AncientGuardianTexture, m_PixelSceneryTexture,
@@ -347,6 +351,7 @@ WorldRenderer::WorldRenderer(Renderer &renderer) : m_Renderer(renderer)
 
 WorldRenderer::~WorldRenderer()
 {
+    for (auto texture:m_WeaponAttackTextures) if (texture) glDeleteTextures(1,&texture);
     for (auto texture:m_MonsterDeathTextures) if (texture) glDeleteTextures(1,&texture);
     for (auto texture : {m_HorseTexture, m_MountedTexture, m_HorseIdleTexture, m_MountedIdleTexture})
         if (texture) glDeleteTextures(1, &texture);
@@ -569,6 +574,27 @@ bool WorldRenderer::DrawHorse(const GameState &state, bool mounted) const
     m_Renderer.DrawSprite(texture, foot.x, foot.z + (ground - (y+bottom)*.5f)*scale,
         width, height, x, y, Width, Height, 1, 1, 1, 1, 0, 0, 0,
         static_cast<float>(right-x), static_cast<float>(bottom-y), .5f);
+    return true;
+}
+
+bool WorldRenderer::DrawWeaponAttack(const GameState &state) const
+{
+    if (state.horse.mounted || state.attack<=0 || state.weaponStyle<1 || state.weaponStyle>2) return false;
+    const int kind=state.weaponStyle-1;
+    const auto texture=m_WeaponAttackTextures[kind];
+    if (!texture) return false;
+    const int direction=WeaponSpriteFrames::Direction(state.facing);
+    const auto &f=WeaponSpriteFrames::Frames[kind][direction*6+WeaponSpriteFrames::Pose(state.weaponStyle,state.attack)];
+    const float scale=WeaponSpriteFrames::Scales[kind][direction];
+    const auto foot=ToScreen(state.player);
+    DrawShadow(state.player,35,9);
+    m_Renderer.SetSpriteFlash(DamageFeedback::Fade(state.playerHitTime,DamageFeedback::FlashDuration));
+    m_Renderer.DrawSprite(texture,foot.x+(f.x+f.width*.5f-f.footX)*scale,
+        foot.z+(f.footY-f.y-f.height*.5f)*scale,f.width*scale,f.height*scale,
+        f.x,f.y,WeaponSpriteFrames::Width,WeaponSpriteFrames::Height,1,
+        state.equippedArmor==2 ? .75f : 1,state.equippedArmor==1 ? .82f : 1,
+        state.equippedWeapon==2 ? .72f : 1,0,0,0,static_cast<float>(f.width),static_cast<float>(f.height),.5f);
+    m_Renderer.SetSpriteFlash(0);
     return true;
 }
 
@@ -2262,6 +2288,7 @@ void WorldRenderer::RenderWorld(const GameState &state)
                 m_Renderer.DrawEffectRect(foot.x, foot.z + 28, 92, 55, swing,
                                           .76f, .85f, 1, std::sin(progress * Pi) * .48f, 15);
             }
+            if (DrawWeaponAttack(state)) break;
             if (m_GeneralWalkTexture != 0)
             {
                 m_Renderer.SetSpriteFlash(DamageFeedback::Fade(state.playerHitTime, DamageFeedback::FlashDuration));
@@ -2557,7 +2584,9 @@ void WorldRenderer::RenderWorld(const GameState &state)
         m_Renderer.DrawSolidRect(from.x+(to.x-from.x)*phase,from.z+(to.z-from.z)*phase+30,24,3,
             std::atan2(to.z-from.z,to.x-from.x),1,.86f,.52f,.9f);
     }
-    if (state.attack>0 && state.weaponStyle!=0)
+    const bool fullBodyWeapon=!state.horse.mounted && state.weaponStyle>=1 && state.weaponStyle<=2 &&
+        m_WeaponAttackTextures[state.weaponStyle-1]!=0;
+    if (state.attack>0 && state.weaponStyle!=0 && !fullBodyWeapon)
     {
         const auto p=ToScreen(state.player);
         float dx=(state.facing.x-state.facing.z)*TileWidth;

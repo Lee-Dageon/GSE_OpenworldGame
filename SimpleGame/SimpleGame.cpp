@@ -22,6 +22,7 @@
 #include "RegionSystem.h"
 #include "AdventureLife.h"
 #include "WorldMonitor.h"
+#include "GameAudio.h"
 
 #include <Windows.h>
 #include <algorithm>
@@ -43,6 +44,7 @@ Renderer *g_Renderer = nullptr;
 WorldRenderer *g_WorldRenderer = nullptr;
 GameState g_GameState;
 GameManager g_GameManager(g_GameState);
+GameAudio::Engine g_Audio;
 Actor g_SceneRoot("SceneRoot");
 const char *g_CapturePath = nullptr;
 std::string g_CaptureFilename;
@@ -167,7 +169,7 @@ void DrawAdventureBook()
     const auto label=[&](float y,const std::wstring &text,float size,float r=1,float g=.91f,float b=.73f) {
         g_Renderer->DrawLabel(cx,y,text.c_str(),r,g,b,size,1,true);
     };
-    const wchar_t *pages[]={L"마을과 원정",L"소문과 도전",L"무기 성장",L"재난과 복구"};
+    const wchar_t *pages[]={L"마을과 원정",L"소문과 도전",L"무기 성장",L"재난과 복구",L"사냥 도감"};
     label(cy+height*.5f-std::max(28.0f,35*scale),L"모험 수첩 · "+std::wstring(pages[s.adventurePage]),std::max(.95f,1.15f*scale));
     const size_t limit=static_cast<size_t>(std::max(8.0f,(width-32)/(18*font)));
     const auto wrap=[limit](const std::wstring &text) {
@@ -191,7 +193,7 @@ void DrawAdventureBook()
     const auto message=s.messageTime>0 ? wrap(s.message) : std::vector<std::wstring>{};
     for (size_t i=0;i<std::min(size_t{2},message.size());++i)
         label(cy-height*.5f+std::max(55.0f,62*scale)-i*step,message[i],font,.74f,1,.85f);
-    label(cy-height*.5f+18,L"N/ESC 닫기 · ← / → 페이지 · 휠 스크롤 · K/L 저장/복원",std::max(.6f,.67f*scale));
+    label(cy-height*.5f+18,L"N/ESC 닫기 · ← / → 페이지 · 휠 스크롤 · K/L 저장/복원 · F8 소리",std::max(.6f,.67f*scale));
 }
 
 void DrawStoryDecision()
@@ -423,6 +425,10 @@ void UpdateFrame()
     const float previousTime = g_GameState.time;
     g_GameManager.UpdateElapsed(deltaTime);
     g_GameManager.UpdateSceneGraph(g_SceneRoot, g_GameState.time - previousTime);
+    g_Audio.Update(g_GameState,deltaTime,focused);
+    g_GameState.audioReady=g_Audio.Ready(); g_GameState.audioMuted=g_Audio.Muted();
+    g_GameState.audioEvents=g_Audio.Events();
+    g_GameState.audioFramesPlayed=g_Audio.FramesPlayed();
     WorldMonitor::Publish(g_GameState);
 }
 
@@ -436,10 +442,21 @@ void ResizeWindow(GLFWwindow *, int width, int height)
 
 void KeyInput(GLFWwindow *, int key, int, int action, int modifiers)
 {
-    if (g_GameState.adventureOpen && (key==GLFW_KEY_LEFT || key==GLFW_KEY_RIGHT))
+    if (g_GameState.adventureOpen && (key==GLFW_KEY_LEFT || key==GLFW_KEY_RIGHT ||
+        key==GLFW_KEY_KP_4 || key==GLFW_KEY_KP_6))
     {
         if (action==GLFW_PRESS)
-            g_GameManager.HandleCommand(key==GLFW_KEY_LEFT ? GameCommand::SelectPrevious : GameCommand::SelectNext);
+            g_GameManager.HandleCommand(key==GLFW_KEY_LEFT || key==GLFW_KEY_KP_4 ? GameCommand::SelectPrevious : GameCommand::SelectNext);
+        return;
+    }
+    if (key==GLFW_KEY_F8)
+    {
+        if (action==GLFW_PRESS)
+        {
+            g_Audio.SetMuted(!g_Audio.Muted());
+            g_GameState.message=g_Audio.Muted() ? L"소리 끔 · F8 켜기" : L"소리 켬 · F8 끄기";
+            g_GameState.messageTime=4;
+        }
         return;
     }
     // GameInput accepts ASCII; GLFW Escape is outside that range.
@@ -590,6 +607,7 @@ int main(int argc, char **argv)
         g_Renderer = renderer.get();
         auto world = std::make_unique<WorldRenderer>(*g_Renderer);
         g_WorldRenderer = world.get();
+        if (!g_Audio.Start()) std::cerr << "Audio output unavailable; game continues silently.\n";
         g_GameState.lastTime = ElapsedMilliseconds();
         glfwSetFramebufferSizeCallback(g_Window, ResizeWindow);
         glfwSetKeyCallback(g_Window, KeyInput);
@@ -618,6 +636,7 @@ int main(int argc, char **argv)
         result = 1;
     }
     g_WorldRenderer = nullptr;
+    g_Audio.Stop();
     g_Renderer = nullptr;
     glfwDestroyWindow(g_Window);
     g_Window = nullptr;
