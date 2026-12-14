@@ -63,6 +63,7 @@ class WorldRenderer
     void DrawPixelPlayer(const GameState &state) const;
     void DrawGeneralPlayer(const GameState &state) const;
     bool DrawHorse(const GameState &state, bool mounted) const;
+    bool DrawWeaponAttack(const GameState &state) const;
     void DrawPixelSprite(Vec2 position, unsigned int texture, float width, float height,
                          float pivotY, float sway = 0.0f) const;
     void DrawCampfire(Vec2 position) const;
@@ -86,6 +87,7 @@ class WorldRenderer
     unsigned int m_GeneralRollTexture = 0;
     unsigned int m_GeneralWalkTexture = 0, m_GeneralRunTexture = 0;
     unsigned int m_GeneralAttackTexture = 0;
+    std::array<unsigned int,2> m_WeaponAttackTextures={};
     unsigned int m_HorseTexture = 0, m_MountedTexture = 0;
     unsigned int m_HorseIdleTexture = 0;
     unsigned int m_MountedIdleTexture = 0;

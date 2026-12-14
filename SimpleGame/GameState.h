@@ -173,6 +173,10 @@ struct GameState
     bool adventureOpen=false;
     int adventurePage=0;
     int adventureScroll=0;
+    int bestiaryIndex=0;
+    bool audioReady=false,audioMuted=false;
+    std::uint64_t audioEvents=0,audioFramesPlayed=0;
+    std::uint64_t bowReleaseSequence=0;
     float prologueTime=-1;
     bool prologueLossApplied=false;
     int lostWeaponTier=-1,lostArmorTier=-1;

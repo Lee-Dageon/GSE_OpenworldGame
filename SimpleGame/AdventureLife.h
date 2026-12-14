@@ -3,6 +3,7 @@
 #include "NpcActivities.h"
 #include "WeaponMastery.h"
 #include "NaturalDisasters.h"
+#include "Bestiary.h"
 
 // Optional adventures use the existing ID-based v3 progress store.
 namespace AdventureLife
@@ -394,6 +395,17 @@ inline std::vector<std::pair<Vec2,std::wstring>> Markers(const GameState &s)
 }
 inline std::wstring Action(GameState &s,int option)
 {
+    if (s.adventurePage==4)
+    {
+        if (option==1 || option==2)
+        {
+            const int count=static_cast<int>(Bestiary::Entries().size());
+            if (count) s.bestiaryIndex=(s.bestiaryIndex+(option==1 ? count-1 : 1))%count;
+            s.adventureScroll=0;
+            return L"사냥 도감 · 가까이서 관찰하면 서식지와 재료가 기록됩니다.";
+        }
+        return L"1 이전 생물 · 2 다음 생물 · 휠로 상세 내용을 읽습니다.";
+    }
     if (s.adventurePage==3) return NaturalDisasters::Action(s,option);
     if (s.adventurePage==0)
     {
@@ -416,6 +428,7 @@ inline std::wstring Action(GameState &s,int option)
 }
 inline std::vector<std::wstring> Lines(const GameState &s)
 {
+    if (s.adventurePage==4) return Bestiary::Lines(s,s.bestiaryIndex);
     if (s.adventurePage==3) return NaturalDisasters::Lines(s);
     const wchar_t *stages[]={L"준비",L"광맥으로 이동",L"채굴 중",L"귀가 중",L"보상 대기",L"중단 · 재준비"};
     if (s.adventurePage==0)

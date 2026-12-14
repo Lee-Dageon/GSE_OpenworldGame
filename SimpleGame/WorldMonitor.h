@@ -206,6 +206,14 @@ inline std::string Snapshot(const GameState &s)
     out << "{\"schema_version\":1,\"timestamp_ms\":" << now << ",\"pid\":" << GetCurrentProcessId()
         << ",\"world_time\":"; Number(out,s.worldTime);
     out << ",\"simulation_time\":"; Number(out,s.time);
+    out << ",\"player\":{\"position\":"; position(out,s.player);
+    out << ",\"health\":"; Number(out,s.health);
+    out << ",\"weapon_style\":" << s.weaponStyle << ",\"attack_remaining\":"; Number(out,s.attack);
+    out << ",\"quest\":" << static_cast<int>(s.quest) << ",\"story_step\":" << s.storyStep
+        << ",\"book_page\":" << s.adventurePage << ",\"bestiary_index\":" << s.bestiaryIndex << '}';
+    out << ",\"audio\":{\"ready\":" << (s.audioReady ? "true" : "false")
+        << ",\"muted\":" << (s.audioMuted ? "true" : "false") << ",\"events\":" << s.audioEvents
+        << ",\"frames_played\":" << s.audioFramesPlayed << '}';
     out << ",\"counts\":{\"npcs\":" << npcCount << ",\"npcs_alive_loaded\":" << npcAlive
         << ",\"npcs_unloaded\":" << unloadedNpcs << ",\"monsters_loaded\":" << monsterCount
         << ",\"monsters_alive\":" << monsterAlive << ",\"monsters_unloaded\":" << unloadedMonsters

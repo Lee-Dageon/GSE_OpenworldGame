@@ -53,6 +53,7 @@ int main()
     miss.player={100,-100}; miss.weaponStyle=2; miss.bowCrafted=true;
     GameManager game(miss); game.HandleCommand(GameCommand::Attack); game.UpdateGame(.26f);
     assert(!miss.attackPending && miss.arrowTime>0); // Misses still release an arrow.
+    assert(miss.bowReleaseSequence==1);
     miss.attackPending=true; miss.attack=.4f;
     BossIntro::Start(miss);
     assert(!miss.attackPending && miss.attack==0);

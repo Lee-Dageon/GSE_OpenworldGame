@@ -40,7 +40,7 @@ add_library(game STATIC ${GAME_SOURCES})
 target_compile_features(game PUBLIC cxx_std_17)
 target_include_directories(game PUBLIC SimpleGame)
 target_compile_definitions(game PUBLIC NOMINMAX UNICODE _UNICODE GLFW_INCLUDE_NONE)
-target_link_libraries(game PUBLIC glew glfw gdiplus)
+target_link_libraries(game PUBLIC glew glfw gdiplus winmm)
 if(MSVC)
     target_compile_options(game PUBLIC /utf-8)
 endif()
@@ -68,7 +68,7 @@ set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT SimpleGame)
 # Building and running tests are separate, explicit actions. Smoke tests can capture images.
 option(GSE_BUILD_TESTS "Build checks and renderer smoke executables (does not run them)" OFF)
 if(GSE_BUILD_TESTS)
-    foreach(check AnimalHuntingCheck ChatacabraCheck GameContentCheck GlfwWindowCheck HeroAttackSmoke HudLayoutCheck InventoryCraftingCheck NpcWanderCheck NpcInteractionCheck NpcActivityCheck AdventureLifeCheck NaturalDisasterCheck GameplayUxCheck
+    foreach(check BestiaryCheck GameAudioCheck WeaponSpriteCheck AnimalHuntingCheck ChatacabraCheck GameContentCheck GlfwWindowCheck HeroAttackSmoke HudLayoutCheck InventoryCraftingCheck NpcWanderCheck NpcInteractionCheck NpcActivityCheck AdventureLifeCheck NaturalDisasterCheck GameplayUxCheck
                   RenderQualitySmoke StoryFlowCheck TerrainCacheSmoke WorldLayoutCheck)
         add_executable(${check} tests/${check}.cpp)
         target_link_libraries(${check} PRIVATE game)

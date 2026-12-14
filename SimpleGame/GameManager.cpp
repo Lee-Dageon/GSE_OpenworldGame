@@ -196,6 +196,7 @@ void GameManager::UpdateGame(float deltaTime)
     if (WeaponMotion::Release(m_State.weaponStyle,m_State.attack,m_State.attackPending)) ResolveAttack();
     StorySystem::Update(m_State,deltaTime);
     RepeatRescueSystem::Update(m_State,deltaTime);
+    Bestiary::Observe(m_State);
     BossIntro::TryStartVisible(m_State);
     if (BossIntro::Active(m_State)) { m_State.moving = false; return; }
     LivingWorld::Update(m_State,deltaTime);
@@ -246,7 +247,7 @@ void GameManager::HandleCommand(GameCommand command)
     if (m_State.adventureOpen)
     {
         if (command==GameCommand::SelectPrevious || command==GameCommand::SelectNext)
-        { m_State.adventurePage=(m_State.adventurePage+(command==GameCommand::SelectNext ? 1 : 3))%4; m_State.adventureScroll=0; }
+        { m_State.adventurePage=(m_State.adventurePage+(command==GameCommand::SelectNext ? 1 : 4))%5; m_State.adventureScroll=0; }
         else if (command==GameCommand::SaveProgress || command==GameCommand::LoadProgress)
             ShowMessage(command==GameCommand::SaveProgress ? SaveGame::Write(m_State) : SaveGame::Read(m_State));
         else
@@ -507,6 +508,7 @@ void GameManager::ResolveAttack()
     const float reach=(m_State.weaponStyle==0 ? GameConstants::World::AnimalHitRange : InventoryActions::Range(m_State))*(skill ? 1.5f : 1.0f);
     if (m_State.weaponStyle==2)
     {
+        ++m_State.bowReleaseSequence;
         const float length=std::sqrt(m_State.facing.x*m_State.facing.x+m_State.facing.z*m_State.facing.z);
         const float scale=reach/std::max(.001f,length);
         m_State.arrowTime=.3f; m_State.arrowFrom=m_State.player;
