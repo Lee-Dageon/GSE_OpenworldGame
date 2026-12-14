@@ -51,7 +51,7 @@ step drought_control unbalanced investigate 640 -80 2 none "가뭄을 일으킨 
 step mutated_hunt unbalanced hunt 710 80 2 mutated_guardian "장치 동력에 노출된 변이종 사냥하기" "붉은 전조를 보고 회피 · 공격 뒤 반격" "변이종을 쓰러뜨렸습니다. 결정에서 중앙 장치와 같은 진동이 느껴집니다."
 step mutated_loot unbalanced collect 710 80 2 none "변이종의 동력 결정 수집하기" "E  변이종 전리품 수집" "변이는 고대 동력의 과다 노출 때문입니다. 구조한 사람들의 증언과 함께 장로에게 보고하세요."
 step fourth_report unbalanced report 0 1.4 2 none "구조와 생태 장치 조사 결과 보고하기" "E  네 번째 조사 보고" "미라 장로: 주민들은 무사히 돌아왔어요. 조사 자료를 모아 최초 조사대의 기록과 비교합시다."
-step synthesis exodus investigate 0 1.4 2 none "각 지역의 조사 자료 모으기" "E  조사 자료 대조" "폭풍과 가뭄, 짐승의 이탈은 모두 중앙 장치의 과부하로 이어집니다. 북동쪽 기록 보관소로 향하세요."
+step synthesis exodus investigate 2.5 -6.5 2 none "각 지역의 조사 자료 모으기" "E  조사 자료 대조" "폭풍과 가뭄, 짐승의 이탈은 모두 중앙 장치의 과부하로 이어집니다. 북동쪽 기록 보관소로 향하세요."
 step first_expedition exodus investigate 430 510 2 none "최초 조사대의 기록 찾기" "E  최초 조사대 기록 읽기" "시설은 큰 재해를 막기 위해 만들어졌습니다. 조절 기능이 고장 나 자연의 균형을 깨뜨리고 있습니다."
 step central_entrance exodus travel 520 580 2 none "중앙 생태 유적에 진입하기" "중앙 유적 입구로 이동하세요." "모든 생태 장치의 동력이 이곳에 모입니다. 최종 수호자가 제어핵을 지키고 있습니다."
 step final_hunt exodus hunt 620 660 2 final_guardian "난폭해진 최종 수호자 쓰러뜨리기" "공격 전조를 관찰하고 회피한 뒤 반격" "최종 수호자가 쓰러졌습니다. 제어핵에 접근할 수 있습니다."
