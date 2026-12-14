@@ -229,17 +229,36 @@ int main()
     GameManager attackerGame(attacker);
     for (int count = 1; count <= 3; ++count)
     {
+        const int before=attacker.monster.health;
+        const int previousBonus=attacker.comboDamageBonus;
         attackerGame.HandleCommand(GameCommand::Attack);
-        assert(attacker.combo == count && attacker.damageNumbers.back().damage == 3);
+        if (count==1) assert(attacker.comboDamageBonus==0);
+        else assert(attacker.comboDamageBonus-previousBonus>=2 && attacker.comboDamageBonus-previousBonus<=5);
+        const int expected=3+attacker.comboDamageBonus;
+        assert(attacker.combo == count && attacker.damageNumbers.back().damage == expected);
+        assert(before-attacker.monster.health==expected);
         assert(attacker.hitStop > 0 && attacker.attackHitTime > 0);
         attackerGame.UpdateGame(.5f);
     }
+    // Random increments accumulate on actual hits and clamp at the bonus limit.
+    attacker.combo=10; attacker.comboTime=1; attacker.comboDamageBonus=99;
+    attacker.monster.health=attacker.monster.maxHealth=1000;
+    for (int count=11;count<=12;++count)
+    {
+        const int before=attacker.monster.health;
+        attackerGame.HandleCommand(GameCommand::Attack);
+        assert(attacker.combo==count && attacker.comboDamageBonus==100 && attacker.damageNumbers.back().damage==103);
+        assert(before-attacker.monster.health==103);
+        attackerGame.UpdateGame(.5f);
+    }
     const int comboBeforeMiss = attacker.combo;
+    const int bonusBeforeMiss = attacker.comboDamageBonus;
     attacker.player.x += 50;
     attackerGame.HandleCommand(GameCommand::Attack);
     assert(attacker.combo == comboBeforeMiss);
+    assert(attacker.comboDamageBonus==bonusBeforeMiss);
     attackerGame.UpdateGame(2.1f);
-    assert(attacker.combo == 0 && attacker.damageNumbers.empty());
+    assert(attacker.combo == 0 && attacker.comboDamageBonus==0 && attacker.damageNumbers.empty());
     attacker.player = attacker.monster.position;
     attacker.monster.health = 3;
     attacker.attackPower = 100;
@@ -250,7 +269,7 @@ int main()
     attacker.attackPower = 1;
     attacker.attack = attacker.hitStop = 0;
     attackerGame.HandleCommand(GameCommand::Attack);
-    assert(attacker.damageNumbers.back().damage == 1);
+    assert(attacker.damageNumbers.back().damage>=3 && attacker.damageNumbers.back().damage<=6);
 
     GameState victim = CreateInitialGameState();
     victim.quest = QuestStage::Hunt;

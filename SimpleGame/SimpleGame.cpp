@@ -392,17 +392,20 @@ void RenderScene()
     if (!BossIntro::Active(g_GameState) && g_GameState.prologueTime<0) DrawGameUi(*g_Renderer, uiState);
     if (!BossIntro::Active(g_GameState) && g_GameState.combo > 1 && g_GameState.comboTime > 0)
     {
-        const std::wstring comboText = std::to_wstring(g_GameState.combo) + L" COMBO";
+        const float strength=GameConstants::Combo::Strength(g_GameState.combo);
+        const std::wstring comboText = std::to_wstring(g_GameState.combo) + L" COMBO  +"+
+            std::to_wstring(g_GameState.comboDamageBonus);
         const float pop = std::max(0.0f, 1.0f - (GameConstants::Combo::Window - g_GameState.comboTime) / GameConstants::Combo::PopDuration);
-        const float scale = GameUiScale(g_GameState.width, g_GameState.height) * GameConstants::Combo::TextScale * (1 + GameConstants::Combo::PopStrength * pop);
+        const float scale = GameUiScale(g_GameState.width, g_GameState.height) * GameConstants::Combo::TextScale *
+            (1+.35f*strength)*(1+(GameConstants::Combo::PopStrength+.15f*strength)*pop);
         const float alpha = std::min(1.0f, g_GameState.comboTime / GameConstants::Combo::FadeDuration);
         const float x = g_GameState.width * .5f, y = g_GameState.height * GameConstants::Combo::ScreenY + pop * GameConstants::Combo::PopRise;
-        for (int trail = GameConstants::Combo::TrailCount; trail > 0; --trail)
+        for (int trail = 1+static_cast<int>(strength*(GameConstants::Combo::TrailCount-1)); trail > 0; --trail)
             g_Renderer->DrawLabel(x - trail * GameConstants::Combo::TrailX * pop, y - trail * GameConstants::Combo::TrailY * pop, comboText.c_str(),
                 1, .3f, .08f, scale, alpha * pop * GameConstants::Combo::TrailAlpha, true);
         for (int side : {-1, 1})
             g_Renderer->DrawLabel(x + side * GameConstants::Combo::OutlineOffset, y - GameConstants::Combo::OutlineOffset, comboText.c_str(), .15f, .04f, .02f, scale, alpha, true);
-        g_Renderer->DrawLabel(x, y, comboText.c_str(), 1, .78f + .22f * pop, .3f + .7f * pop, scale, alpha, true);
+        g_Renderer->DrawLabel(x, y, comboText.c_str(), 1, .85f-.45f*strength, .35f-.25f*strength, scale, alpha, true);
     }
     if (!BossIntro::Active(g_GameState) && g_GameState.prologueTime<0) DrawChapterIntro();
     DrawBossIntro();

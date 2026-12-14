@@ -2556,16 +2556,19 @@ void WorldRenderer::RenderWorld(const GameState &state)
     for (const auto &number : state.damageNumbers)
     {
         const float age = GameConstants::HitEffect::NumberDuration - number.remaining;
-        const bool heavy = number.combo % GameConstants::Combo::HeavyInterval == 0;
+        const float strength=GameConstants::Combo::Strength(number.combo);
+        const float pop=std::max(0.0f,1-age/GameConstants::Combo::PopDuration);
+        const float impactScale=GameConstants::HitEffect::Scale*(1+.35f*strength);
+        const bool heavy = number.combo >= GameConstants::Combo::HeavyInterval;
         const int frames = heavy ? 28 : 16, columns = heavy ? 5 : 4, rows = heavy ? 6 : 4;
         const float width = heavy ? 216.0f : 136.0f, height = heavy ? 136.0f : 80.0f;
         const Vec2 screen = ToScreen(number.position);
         const int frame = std::min(frames - 1, static_cast<int>(age * GameConstants::HitEffect::FramesPerSecond));
         if (age <= (frames - 1) / GameConstants::HitEffect::FramesPerSecond)
             m_Renderer.DrawSprite(m_AttackHitTextures[heavy ? 1 : 0],
-                screen.x + (width * .5f - (heavy ? 84 : 44)) * GameConstants::HitEffect::Scale,
-                screen.z + 35 + ((heavy ? 106 : 64) - height * .5f) * GameConstants::HitEffect::Scale,
-                width * GameConstants::HitEffect::Scale, height * GameConstants::HitEffect::Scale, frame % columns, frame / columns, columns, rows);
+                screen.x + (width * .5f - (heavy ? 84 : 44)) * impactScale,
+                screen.z + 35 + ((heavy ? 106 : 64) - height * .5f) * impactScale,
+                width * impactScale, height * impactScale, frame % columns, frame / columns, columns, rows);
         const int extraSparks = std::min(GameConstants::Combo::MaxExtraSparks, number.combo / GameConstants::Combo::HeavyInterval);
         for (int extra = 0; extra < extraSparks; ++extra)
         {
@@ -2582,13 +2585,14 @@ void WorldRenderer::RenderWorld(const GameState &state)
         {
             const int goldFrame = std::min(30, static_cast<int>(age * GameConstants::HitEffect::GoldFramesPerSecond));
             m_Renderer.DrawSprite(m_AttackHitTextures[2], screen.x, screen.z + 35 + 40 * 1.6f,
-                320, 179.2f, goldFrame % 5, goldFrame / 5, 5, 7, .7f);
+                320, 179.2f, goldFrame % 5, goldFrame / 5, 5, 7, .4f+.3f*strength);
         }
         const std::wstring text = L"-" + std::to_wstring(number.damage);
         const float spread = static_cast<float>(number.combo % 3 - 1) * GameConstants::HitEffect::NumberSpread;
+        const float numberScale=GameConstants::HitEffect::NumberScale*(1+.55f*strength)*(1+.3f*pop);
         m_Renderer.DrawLabel(state.width * .5f + screen.x + spread,
-            state.height * .5f + screen.z + GameConstants::HitEffect::NumberHeight + age * GameConstants::HitEffect::NumberRiseSpeed, text.c_str(),
-            1, heavy ? .72f : .96f, .35f, heavy ? GameConstants::HitEffect::HeavyNumberScale : GameConstants::HitEffect::NumberScale,
+            state.height * .5f + screen.z + GameConstants::HitEffect::NumberHeight + age * GameConstants::HitEffect::NumberRiseSpeed+pop*(6+12*strength), text.c_str(),
+            1, .96f-.55f*strength, .35f-.25f*strength, numberScale,
             std::min(1.0f, number.remaining / GameConstants::HitEffect::NumberFadeDuration), true);
     }
     if (state.lootTime > 0 || state.lootPickupTime > 0)

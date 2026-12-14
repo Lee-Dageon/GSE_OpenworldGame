@@ -472,21 +472,24 @@ Renderer::LabelTexture Renderer::CreateLabelTexture(const wchar_t *text)
     result.width = std::max(8, static_cast<int>(std::ceil(measured.Width)) + 8);
     result.height = std::max(28, static_cast<int>(std::ceil(measured.Height)) + 8);
 
-    Gdiplus::Bitmap bitmap(result.width, result.height, PixelFormat32bppARGB);
+    // Keep logical label dimensions while rasterizing at twice the resolution for scaled UI text.
+    constexpr int rasterScale = 2;
+    Gdiplus::Bitmap bitmap(result.width * rasterScale, result.height * rasterScale, PixelFormat32bppARGB);
     Gdiplus::Graphics graphics(&bitmap);
+    graphics.ScaleTransform(static_cast<float>(rasterScale), static_cast<float>(rasterScale));
     graphics.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
     graphics.Clear(Gdiplus::Color(0, 0, 0, 0));
     Gdiplus::SolidBrush brush(Gdiplus::Color(255, 255, 255, 255));
-    // Cache the black outline with the white glyphs; tinting preserves black without extra draw calls.
+    // UI panels already provide contrast; reserve outlines for labels drawn over the world.
     Gdiplus::GraphicsPath glyphs;
     glyphs.AddString(text, -1, &family, Gdiplus::FontStyleRegular, 18.0f, Gdiplus::PointF(3.0f, 2.0f), nullptr);
-    Gdiplus::Pen outline(Gdiplus::Color(255, 0, 0, 0), 3.5f);
+    Gdiplus::Pen outline(Gdiplus::Color(255, 0, 0, 0), 1.0f);
     outline.SetLineJoin(Gdiplus::LineJoinRound);
-    graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
-    graphics.DrawPath(&outline, &glyphs);
+    graphics.SetSmoothingMode(Gdiplus::SmoothingModeHighQuality);
+    if (m_WorldLighting) graphics.DrawPath(&outline, &glyphs);
     graphics.FillPath(&brush, &glyphs);
 
-    Gdiplus::Rect area(0, 0, result.width, result.height);
+    Gdiplus::Rect area(0, 0, result.width * rasterScale, result.height * rasterScale);
     Gdiplus::BitmapData data = {};
     if (bitmap.LockBits(&area, Gdiplus::ImageLockModeRead, PixelFormat32bppARGB, &data) != Gdiplus::Ok)
     {
@@ -494,7 +497,7 @@ Renderer::LabelTexture Renderer::CreateLabelTexture(const wchar_t *text)
     }
     glGenTextures(1, &result.id);
     glBindTexture(GL_TEXTURE_2D, result.id);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, result.width, result.height, 0, GL_BGRA, GL_UNSIGNED_BYTE, data.Scan0);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, result.width * rasterScale, result.height * rasterScale, 0, GL_BGRA, GL_UNSIGNED_BYTE, data.Scan0);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -506,7 +509,7 @@ Renderer::LabelTexture Renderer::CreateLabelTexture(const wchar_t *text)
 void Renderer::DrawLabel(float x, float y, const wchar_t *text, float r, float g, float b, float scale,
                          float alpha, bool centered)
 {
-    const std::wstring key(text);
+    const std::wstring key = std::wstring(m_WorldLighting ? L"world:" : L"ui:") + text;
     auto found = m_LabelCache.find(key);
     if (found == m_LabelCache.end())
     {

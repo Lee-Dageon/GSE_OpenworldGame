@@ -213,7 +213,7 @@ struct GameState
     Vec2 playerHitPosition = {};
     std::vector<DamageNumber> damageNumbers;
     float attackHitTime = 0.0f, comboTime = 0.0f;
-    int combo = 0;
+    int combo = 0, comboDamageBonus = 0;
     float lootTime = 0.0f, lootPickupTime = 0.0f;
     int lootAnimal = -1;
     int lootNode = -1;

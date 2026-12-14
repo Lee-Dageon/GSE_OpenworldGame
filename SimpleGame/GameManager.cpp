@@ -31,6 +31,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <random>
 
 GameManager::GameManager(GameState &state) : m_State(state) {}
 
@@ -177,7 +178,7 @@ void GameManager::UpdateGame(float deltaTime)
         return;
     }
     m_State.comboTime = std::max(0.0f, m_State.comboTime - deltaTime);
-    if (m_State.comboTime <= 0) m_State.combo = 0;
+    if (m_State.comboTime <= 0) { m_State.combo = 0; m_State.comboDamageBonus = 0; }
     for (auto &number : m_State.damageNumbers) number.remaining -= deltaTime;
     m_State.damageNumbers.erase(std::remove_if(m_State.damageNumbers.begin(), m_State.damageNumbers.end(),
         [](const DamageNumber &number) { return number.remaining <= 0; }), m_State.damageNumbers.end());
@@ -206,6 +207,7 @@ void GameManager::UpdateGame(float deltaTime)
             m_State.hitStop = DamageFeedback::HitStop;
             m_State.playerHitPosition = m_State.player;
             m_State.combo = 0;
+            m_State.comboDamageBonus = 0;
             m_State.comboTime = 0;
         }
         const auto message = m_State.monster.definition.name + L"에게 공격받았습니다. 공백 회피 · Q 회복";
@@ -492,8 +494,19 @@ void GameManager::ResolveAttack()
 {
     const bool skill=m_State.skillAttack;
     m_State.skillAttack=false;
-    const int power=std::max(GameConstants::Player::MinimumDamage,
+    const int basePower=std::max(GameConstants::Player::MinimumDamage,
         m_State.attackPower/GameConstants::Player::DamageDivisor)*(skill ? 2 : 1)+WeaponMastery::Bonus(m_State,skill);
+    static thread_local std::mt19937 random(std::random_device{}());
+    std::uniform_int_distribution<int> bonusRoll(GameConstants::Combo::RandomBonusMin,GameConstants::Combo::RandomBonusMax);
+    const bool continuing=m_State.comboTime>0 && m_State.combo>0;
+    const int nextBonus=continuing ? std::min(GameConstants::Combo::MaxDamageBonus,
+        m_State.comboDamageBonus+bonusRoll(random)) : 0;
+    const int power=basePower+nextBonus;
+    // Commit the roll only when HP actually decreases; misses cannot accumulate bonus damage.
+    const auto recordHit=[&](Vec2 position,int damage) {
+        if (damage>0) m_State.comboDamageBonus=nextBonus;
+        RecordHit(position,damage);
+    };
     const bool activeMonster = (m_State.quest == QuestStage::Hunt || StorySystem::IsHunting(m_State)) &&
         m_State.monster.health > 0;
     const float mx=m_State.monster.position.x-m_State.player.x, mz=m_State.monster.position.z-m_State.player.z;
@@ -513,7 +526,7 @@ void GameManager::ResolveAttack()
         RegionSystem::Attack(m_State,reach,power,extraPosition,extraDamage) ||
         AdventureEvents::AttackRaid(m_State,reach,power,extraPosition,extraDamage))
     {
-        RecordHit(extraPosition,extraDamage);
+        recordHit(extraPosition,extraDamage);
         if (m_State.weaponStyle==2) { m_State.arrowTime=.3f; m_State.arrowFrom=m_State.player; m_State.arrowTo=extraPosition; }
         return;
     }
@@ -542,7 +555,7 @@ void GameManager::ResolveAttack()
         if (m_State.weaponStyle!=0 || skill) field.monster.definition.hitRange=reach;
         MonsterSystem::Hit(field.monster,m_State.player,power);
         field.monster.definition.hitRange=range;
-        RecordHit(field.monster.position,before-field.monster.health);
+        recordHit(field.monster.position,before-field.monster.health);
         LivingWorld::RewardKill(m_State,field);
         if (m_State.weaponStyle==2) { m_State.arrowTime=.3f; m_State.arrowFrom=m_State.player; m_State.arrowTo=field.monster.position; }
         return;
@@ -554,7 +567,7 @@ void GameManager::ResolveAttack()
         const int damage=WildlifeSystem::Hit(animal,m_State.player,
             power);
         if (damage==0) return;
-        RecordHit(animal.position,damage);
+        recordHit(animal.position,damage);
         if (m_State.weaponStyle==2) { m_State.arrowTime=.3f; m_State.arrowFrom=m_State.player; m_State.arrowTo=animal.position; }
         if (animal.health==0)
         {
@@ -575,7 +588,7 @@ void GameManager::ResolveAttack()
     const int damage = healthBefore - m_State.monster.health;
     if (result.hit && damage > 0)
     {
-        RecordHit(m_State.monster.position, damage);
+        recordHit(m_State.monster.position, damage);
     }
     if (!result.defeated)
         return;

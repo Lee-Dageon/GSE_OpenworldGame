@@ -43,6 +43,9 @@ constexpr float ShakeX = 6.0f, ShakeY = 4.0f;
 namespace Combo
 {
 constexpr float Window = 2.0f;
+constexpr int RandomBonusMin = 2, RandomBonusMax = 5, MaxDamageBonus = 100, MaxBonusHits = 10;
+constexpr int BonusHits(int count) { return count<=1 ? 0 : count>MaxBonusHits ? MaxBonusHits : count-1; }
+constexpr float Strength(int count) { return static_cast<float>(BonusHits(count))/MaxBonusHits; }
 constexpr int HeavyInterval = 3, MaxExtraSparks = 3;
 constexpr float TextScale = 3.0f, PopDuration = .22f, PopStrength = .4f, FadeDuration = .3f;
 constexpr int TrailCount = 3;
