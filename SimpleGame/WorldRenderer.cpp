@@ -37,6 +37,7 @@
 #include "DesertAnimalFrames.h"
 #include "WildlifeSystem.h"
 #include "RepeatRescueSystem.h"
+#include "PrologueSystem.h"
 
 #include <algorithm>
 #include <array>
@@ -167,6 +168,8 @@ WorldRenderer::WorldRenderer(Renderer &renderer) : m_Renderer(renderer)
     m_PropsTexture = m_Renderer.LoadTexture(L"./Assets/Frontier/Textures/props_atlas.png");
     m_SceneryTexture = m_Renderer.LoadTexture(L"./Assets/Frontier/Textures/scenery_atlas.png");
     m_PlayerTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/Characters/hero-walk-v1.png");
+    m_PrologueKnockdownTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/Characters/hero-knockdown-v1.png");
+    m_PrologueEquipmentTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/Props/expedition-steel-kit-v1.png");
     m_GeneralWalkTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/Characters/hero-general-walk-v2.png");
     m_GeneralRunTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/Characters/hero-general-v3.png");
     m_GeneralAttackTexture = m_Renderer.LoadTexture(L"./Assets/PixelArt/Characters/hero-general-attack-v1.png");
@@ -336,6 +339,7 @@ WorldRenderer::WorldRenderer(Renderer &renderer) : m_Renderer(renderer)
                                  m_NpcTextures[0], m_NpcTextures[1], m_HouseVariants[0], m_HouseVariants[1],
                                  m_CampfireTexture, m_GeneralWalkTexture, m_GeneralRunTexture, m_GeneralAttackTexture, m_GeneralRollTexture, m_JourneyTexture,
                                  m_WeaponAttackTextures[0],m_WeaponAttackTextures[1],
+                                 m_PrologueKnockdownTexture,m_PrologueEquipmentTexture,
                                  m_PixelAnimalTextures[0], m_PixelAnimalTextures[1], m_PixelAnimalTextures[2], m_MonsterDeathTextures[0], m_MonsterDeathTextures[1],
                                  m_Chapter1BoarTextures[0], m_Chapter1BoarTextures[1], m_Chapter1BoarTextures[2], m_PlayerHitTexture,
                                  m_AttackHitTextures[0], m_AttackHitTextures[1], m_AttackHitTextures[2], m_BoarLootTexture, m_SearchTexture, m_AnimalCarcassTexture, m_AncientGuardianTexture, m_PixelSceneryTexture,
@@ -370,6 +374,8 @@ WorldRenderer::~WorldRenderer()
         if (texture != 0) glDeleteTextures(1, &texture);
     if (m_EcologyGuardianTexture) glDeleteTextures(1,&m_EcologyGuardianTexture);
     if (m_PredatorTexture) glDeleteTextures(1,&m_PredatorTexture);
+    if (m_PrologueKnockdownTexture) glDeleteTextures(1,&m_PrologueKnockdownTexture);
+    if (m_PrologueEquipmentTexture) glDeleteTextures(1,&m_PrologueEquipmentTexture);
     for (auto texture:m_RosterNpcTextures)
         if (texture) glDeleteTextures(1,&texture);
     if (m_ChatDeathTexture) glDeleteTextures(1, &m_ChatDeathTexture);
@@ -429,9 +435,25 @@ void WorldRenderer::EndFrame(float time)
 
 Vec2 WorldRenderer::ToScreen(Vec2 position) const
 {
-    const Vec2 focus = BossIntro::Focus(*m_State);
+    Vec2 focus = BossIntro::Focus(*m_State);
+    if (m_State->prologueTime>=0)
+    {
+        const float t=m_State->prologueTime;
+        const float weight=.3f*PrologueSystem::Progress(t,PrologueSystem::RoadEnd,PrologueSystem::ChargeStart)*
+            (1-PrologueSystem::Progress(t,PrologueSystem::ImpactTime,PrologueSystem::EscapeStart));
+        const Vec2 predator=PrologueSystem::PredatorPosition(*m_State,t);
+        focus={focus.x+(predator.x-focus.x)*weight,focus.z+(predator.z-focus.z)*weight};
+    }
     Vec2 screen=WorldLayout::Project(WorldLayout::WorldPosition(position),WorldLayout::WorldPosition(focus),TileWidth,TileHeight);
-    screen.z-=BossIntro::FootOffset(*m_State)/BossIntro::Zoom(*m_State);
+    if (m_State->prologueTime>=0)
+    {
+        const float viewScale=WorldScale*m_State->height/720.0f*PrologueSystem::ViewZoom(*m_State);
+        const float cutsceneFootY=PrologueSystem::SubtitleBar(*m_State)+m_State->height*.05f;
+        const float normalFootY=m_State->height*.5f-BossIntro::FootOffset(*m_State)*WorldScale*m_State->height/720.0f;
+        const float footY=cutsceneFootY+(normalFootY-cutsceneFootY)*PrologueSystem::ExitBlend(m_State->prologueTime);
+        screen.z-=(m_State->height*.5f-footY)/viewScale;
+    }
+    else screen.z-=BossIntro::FootOffset(*m_State)/BossIntro::Zoom(*m_State);
     return screen;
 }
 
@@ -1475,7 +1497,8 @@ void WorldRenderer::RenderWorld(const GameState &state)
     m_Renderer.SetDamageFeedback(state.playerHitTime);
     m_Renderer.SetAttackFeedback(state.attackHitTime);
     m_State = &state;
-    m_Renderer.SetWorldScale(WorldScale * state.height / 720.0f * BossIntro::Zoom(state));
+    const float viewZoom=state.prologueTime>=0 ? PrologueSystem::ViewZoom(state) : BossIntro::Zoom(state);
+    m_Renderer.SetWorldScale(WorldScale * state.height / 720.0f * viewZoom);
     DrawGround();
     DrawTerrain();
     if (NaturalDisasters::Threat(state))
@@ -1593,8 +1616,10 @@ void WorldRenderer::RenderWorld(const GameState &state)
     if (state.baseLevels[3]>0) items.push_back({state.companion,DrawType::Companion,0});
     if (RepeatRescueSystem::Active(state))
         items.push_back({RepeatRescueSystem::Find(state)->position,DrawType::RepeatRescue,0});
-    if (state.prologueTime>=0)
-        items.push_back({{state.player.x+std::max(.8f,6-state.prologueTime),state.player.z+1},DrawType::Prologue,0});
+    if (state.prologueTime>=PrologueSystem::RoadEnd && state.prologueTime<PrologueSystem::EscapeEnd)
+        items.push_back({PrologueSystem::PredatorPosition(state,state.prologueTime),DrawType::Prologue,0});
+    if (state.prologueTime>=PrologueSystem::ImpactTime && state.prologueTime<PrologueSystem::TheftTime)
+        items.push_back({PrologueSystem::PlayerPosition(state,PrologueSystem::ImpactTime),DrawType::Prologue,1});
     items.push_back({state.world.tracks, DrawType::Tracks, 0});
     if (state.quest == QuestStage::Herb || (state.herbRegrowTime <= 0 &&
         state.quest != QuestStage::Elder && state.quest != QuestStage::Tracks))
@@ -1620,8 +1645,19 @@ void WorldRenderer::RenderWorld(const GameState &state)
         items.push_back({node.position, DrawType::GatherNode, static_cast<int>(index)});
     }
 
-    const float cullScale = WorldScale * state.height / 720.0f * BossIntro::Zoom(state);
+    const float cullScale = WorldScale * state.height / 720.0f * viewZoom;
     items.erase(std::remove_if(items.begin(), items.end(), [&](const DrawItem &item) {
+        if (state.prologueTime>=0)
+        {
+            // Keep tutorial markers and unrelated fights out of the opening scene.
+            switch (item.type)
+            {
+            case DrawType::House: case DrawType::Tree: case DrawType::Campfire:
+            case DrawType::Decoration: case DrawType::Scenery: case DrawType::Player: case DrawType::Prologue: break;
+            case DrawType::Npc: if (state.prologueTime<PrologueSystem::CampTime) return true; break;
+            default: return true;
+            }
+        }
         if (item.type!=DrawType::Player && item.type!=DrawType::Monster && item.type!=DrawType::Companion &&
             item.type!=DrawType::Prologue && !WorldStreaming::Active(state,item.position)) return true;
         if (item.type != DrawType::House && item.type != DrawType::Tree &&
@@ -1701,12 +1737,33 @@ void WorldRenderer::RenderWorld(const GameState &state)
             break;
         }
         case DrawType::Prologue:
-            if (m_PredatorTexture)
+        {
+            const float t=state.prologueTime;
+            const auto p=ToScreen(item.position);
+            if (item.index==1)
             {
-                const auto p=ToScreen(item.position);
-                m_Renderer.DrawSprite(m_PredatorTexture,p.x,p.z+53,140,140,1,1+static_cast<int>(state.time*8)%2,4,4);
+                const float scatter=PrologueSystem::Progress(t,PrologueSystem::ImpactTime,PrologueSystem::ImpactTime+.5f);
+                const float bounce=std::sin(scatter*Pi)*12;
+                DrawShadow(item.position,44,9);
+                if (m_PrologueEquipmentTexture)
+                    m_Renderer.DrawSprite(m_PrologueEquipmentTexture,p.x+36*scatter,p.z+19+bounce,68,61,
+                        145,190,1254,1254,1,1,1,1,0,0,-.15f,1017,910,.5f);
+                break;
             }
+            const Vec2 aim=PrologueSystem::PredatorFacing(state,t);
+            // Positive projected Y points away from the camera: atlas column 3 is the rear view.
+            const int column=PrologueSystem::PredatorDirection(aim);
+            const bool charging=t>=PrologueSystem::ChargeStart && t<PrologueSystem::ImpactTime+.25f;
+            const bool moving=t<PrologueSystem::ChargeStart || t>=PrologueSystem::EscapeStart;
+            const float fps=t>=PrologueSystem::EscapeStart ? 14.0f : 8.0f;
+            const int row=charging ? 3 : moving ? 1+static_cast<int>(t*fps)%2 : 0;
+            DrawShadow(item.position,40,12);
+            if (m_PredatorTexture)
+                m_Renderer.DrawSprite(m_PredatorTexture,p.x,p.z+46,120,120,column,row,4,4,
+                    PrologueSystem::Progress(t,PrologueSystem::RoadEnd,PrologueSystem::RoadEnd+.3f),1,1,1,0,0,0,1,1,.5f);
+            else DrawPixelAnimal(item.position,1,aim,static_cast<int>(t*8)%4,100);
             break;
+        }
         case DrawType::Companion:
             DrawSprite(item.position,2,0,52,78,true);
             break;
@@ -1952,7 +2009,7 @@ void WorldRenderer::RenderWorld(const GameState &state)
             break;
         case DrawType::Npc:
         {
-            if (state.npcs[item.index].health<100)
+            if (state.prologueTime<0 && state.npcs[item.index].health<100)
             {
                 const auto p=ToScreen(item.position);
                 m_Renderer.DrawLabel(state.width*.5f+p.x,state.height*.5f+p.z+100,L"부상 · 약초로 치료",1,.35f,.25f,.5f,1,true);
@@ -1960,7 +2017,7 @@ void WorldRenderer::RenderWorld(const GameState &state)
             const NpcState &npc = state.npcs[item.index];
             const bool elder = Distance(npc.wanderSeed != 0 ? npc.home : npc.position, state.world.elder) < .1f;
             const float displayHeight=elder ? 100.0f : GameConstants::Npc::SpriteHeight;
-            if (Distance(npc.position,state.player)<GameConstants::Npc::LabelRange)
+            if (state.prologueTime<0 && Distance(npc.position,state.player)<GameConstants::Npc::LabelRange)
             {
                 const Vec2 label=ToScreen(npc.position);
                 const auto name=std::wstring(NpcSystem::Name(npc))+L" · "+NpcSystem::Job(npc);
@@ -2220,6 +2277,21 @@ void WorldRenderer::RenderWorld(const GameState &state)
         case DrawType::Player:
         {
             const Vec2 foot = ToScreen(state.player);
+            if (PrologueSystem::KnockedDown(state.prologueTime) && m_PrologueKnockdownTexture)
+            {
+                const int frame=PrologueSystem::KnockdownFrame(state.prologueTime);
+                // Alpha bounds in the original 2172 x 724 sheet; each cell is 543 pixels wide.
+                constexpr int left[]={90,36,87,119},top[]={158,363,274,212};
+                constexpr int right[]={473,511,517,465},bottom[]={567,530,524,518};
+                const float size=.18f;
+                const int width=right[frame]-left[frame],height=bottom[frame]-top[frame];
+                DrawShadow(state.player,frame==0 ? 38.0f : 76.0f,11);
+                m_Renderer.DrawSprite(m_PrologueKnockdownTexture,
+                    foot.x+((left[frame]+right[frame])*.5f-271.5f)*size,foot.z+height*.5f*size,
+                    width*size,height*size,frame*543+left[frame],top[frame],2172,724,
+                    1,1,1,1,0,0,0,static_cast<float>(width),static_cast<float>(height),.5f);
+                break;
+            }
             if (state.horse.mounted)
             {
                 m_Renderer.SetSpriteFlash(DamageFeedback::Fade(state.playerHitTime, DamageFeedback::FlashDuration));
@@ -2360,6 +2432,13 @@ void WorldRenderer::RenderWorld(const GameState &state)
             break;
         }
         }
+    }
+    if (state.prologueTime>=0)
+    {
+        m_Renderer.SetLocalLight(0,0,0);
+        m_Renderer.SetSpriteFlash(0);
+        m_State=nullptr;
+        return;
     }
     if (BossIntro::Active(state) && !state.bossDefeatIntro && state.bossIntroTime >= GameConstants::Chatacabra::IntroImpactTime &&
         state.bossIntroTime <= GameConstants::Chatacabra::IntroImpactTime + GameConstants::Chatacabra::ImpactDuration && m_ChatImpactTextures[1])

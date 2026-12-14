@@ -69,7 +69,7 @@ struct Bot{
   Clear();combatSeconds+=s.time-begin;std::cout<<"FIGHT "<<enemy.definition.id<<" hp="<<s.health<<" enemy="<<enemy.health<<" seconds="<<s.time-begin<<" deaths="<<deaths<<std::endl;return enemy.health<=0;}
  void Interact(){Clear();for(int j=0;j<4;++j){Command('e');for(int i=0;i<65;++i)Frame();}}
 };
-int main(int argc,char**argv){Bot b;if(argc>1){std::ifstream in(argv[1],std::ios::binary);std::string bytes((std::istreambuf_iterator<char>(in)),{});GameState loaded;if(!SaveGame::Decode(bytes,b.s,loaded))return 20;b.s=std::move(loaded);}else PrologueSystem::Start(b.s);for(int i=0;i<161;++i)b.Frame();std::cout<<"NEW_GAME prologue="<<b.s.prologueSeen<<" equipment_lost="<<b.s.prologueLossApplied<<std::endl;
+int main(int argc,char**argv){Bot b;if(argc>1){std::ifstream in(argv[1],std::ios::binary);std::string bytes((std::istreambuf_iterator<char>(in)),{});GameState loaded;if(!SaveGame::Decode(bytes,b.s,loaded))return 20;b.s=std::move(loaded);}else PrologueSystem::Start(b.s);for(int i=0;i<static_cast<int>(PrologueSystem::Duration/.05f)+2;++i)b.Frame();std::cout<<"NEW_GAME prologue="<<b.s.prologueSeen<<" equipment_lost="<<b.s.prologueLossApplied<<std::endl;
  for(int stage=0;stage<7&&b.s.quest!=QuestStage::Complete;++stage){int before=static_cast<int>(b.s.quest);Vec2 target=b.s.quest==QuestStage::Elder||b.s.quest==QuestStage::Return?b.s.world.elder:b.s.quest==QuestStage::Tracks?b.s.world.tracks:b.s.quest==QuestStage::Herb?b.s.world.herb:b.s.monster.position;
   std::cout<<"TUTORIAL_BEGIN "<<before<<" at="<<b.s.player.x<<","<<b.s.player.z<<" target="<<target.x<<","<<target.z<<std::endl;
   if(!b.Walk(target))return 2;if(b.s.quest==QuestStage::Hunt){if(!b.Fight(b.s.monster))return 3;}else b.Interact();

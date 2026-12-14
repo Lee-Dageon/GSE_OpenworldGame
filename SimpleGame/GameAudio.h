@@ -1,6 +1,7 @@
 #pragma once
 #include "GameState.h"
 #include "NaturalDisasterState.h"
+#include "PrologueSystem.h"
 #include <Windows.h>
 #include <mmsystem.h>
 #include <algorithm>
@@ -88,6 +89,7 @@ public:
             waveOutClose(m_Output); m_Output=nullptr;
         }
         m_Queued={}; m_HavePrevious=false; m_Voices={}; m_Master=0;
+        m_PrologueTime=-1; m_PrologueStepTime=0;
     }
     void SetMuted(bool muted)
     {
@@ -107,14 +109,25 @@ public:
     void Update(const GameState &state,float dt,bool focused)
     {
         const bool paused=!focused || m_Muted || !std::isfinite(dt) || dt<=0 ||
-            state.inventoryOpen || state.journalOpen || state.adventureOpen || state.prologueTime>=0;
+            state.inventoryOpen || state.journalOpen || state.adventureOpen;
         if (paused)
         {
             if (!m_Suspended) Silence();
-            m_Suspended=true; Remember(state); m_HavePrevious=false; return;
+            m_Suspended=true; Remember(state); m_HavePrevious=false;
+            m_PrologueTime=state.prologueTime; return;
         }
         dt=std::min(dt,.25f);
         m_Suspended=false;
+        if (state.prologueTime>=0)
+        {
+            UpdatePrologue(state,dt);
+            Submit(state);
+            return;
+        }
+        if (m_PrologueTime>=0)
+        {
+            Silence(); m_HavePrevious=false; m_PrologueTime=-1;
+        }
         const float moved=std::hypot(state.player.x-m_Previous.player.x,state.player.z-m_Previous.player.z);
         const bool reset=!m_HavePrevious || state.time<m_Previous.time || moved>12 || state.bowReleaseSequence<m_Previous.shots ||
             std::abs(state.worldTime-m_Previous.worldTime)>std::max(5.0,static_cast<double>(dt)*4);
@@ -190,6 +203,35 @@ public:
             m_BeastTime=8;
         }
         Remember(state);
+        Submit(state);
+    }
+private:
+    void UpdatePrologue(const GameState &state,float dt)
+    {
+        const float t=state.prologueTime;
+        if (m_PrologueTime<0 || t<m_PrologueTime)
+        {
+            Silence(); m_PrologueTime=0; m_PrologueStepTime=0;
+        }
+        const auto crossed=[&](float at) { return m_PrologueTime<at && t>=at; };
+        if (crossed(PrologueSystem::RoadEnd+.25f)) Emit(Cue::Beast,.9f,.45f);
+        if (crossed(PrologueSystem::ChargeStart)) Emit(Cue::Swing,.85f,.3f);
+        if (crossed(PrologueSystem::ImpactTime)) Emit(Cue::Hit);
+        if (crossed(PrologueSystem::ImpactTime+.2f)) Emit(Cue::Mining,.55f);
+        if (crossed(PrologueSystem::TheftTime)) Emit(Cue::Swing,.5f,.2f);
+        m_PrologueStepTime-=dt;
+        const bool escaping=t>=PrologueSystem::EscapeStart && t<PrologueSystem::EscapeEnd;
+        if ((state.moving || escaping) && m_PrologueStepTime<=0)
+        {
+            Emit(Cue::Footstep,escaping ? .65f : .8f,escaping ? .55f : 0);
+            m_PrologueStepTime=escaping ? .2f : .5f;
+        }
+        else if (!state.moving && !escaping) m_PrologueStepTime=0;
+        m_PrologueTime=t;
+        Remember(state); m_HavePrevious=false;
+    }
+    void Submit(const GameState &state)
+    {
         if (m_Output)
         {
             for (size_t i=0;i<m_Headers.size();++i)
@@ -203,7 +245,6 @@ public:
             }
         }
     }
-private:
     struct Voice { Cue cue=Cue::Swing; int sample=0,total=0; float gain=0,pan=0; };
     struct Previous
     {
@@ -265,5 +306,6 @@ private:
     std::uint64_t m_Events=0;
     std::uint32_t m_Sample=0;
     float m_Master=0,m_Wind=0,m_StepDistance=0,m_StepTime=0,m_MiningTime=0,m_BeastTime=8,m_AlarmTime=0;
+    float m_PrologueTime=-1,m_PrologueStepTime=0;
 };
 }

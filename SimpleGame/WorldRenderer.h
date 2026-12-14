@@ -82,6 +82,7 @@ class WorldRenderer
     unsigned int m_PropsTexture = 0;
     unsigned int m_SceneryTexture = 0;
     unsigned int m_PlayerTexture = 0;
+    unsigned int m_PrologueKnockdownTexture = 0, m_PrologueEquipmentTexture = 0;
     unsigned int m_PlayerAttackTexture = 0;
     unsigned int m_JourneyTexture = 0;
     unsigned int m_GeneralRollTexture = 0;

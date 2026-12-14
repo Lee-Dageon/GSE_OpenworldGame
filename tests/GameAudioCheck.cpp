@@ -71,6 +71,29 @@ int main()
     guard.health=10; guard.rewarded=true; guard.position=frontier.player;
     for (int i=0;i<40;++i) regional.Update(frontier,.25f,true);
     assert(regional.Events()==1);
+    // Cinematic cues cross timeline boundaries once, including a slow rendered frame.
+    GameAudio::Engine opening(false); GameState intro={}; intro.prologueTime=3.4f;
+    opening.Update(intro,.1f,true); assert(opening.Events()==0);
+    intro.prologueTime=PrologueSystem::RoadEnd+.3f;
+    opening.Update(intro,.1f,true); assert(opening.Events()==1);
+    opening.Update(intro,.1f,true); assert(opening.Events()==1);
+    intro.prologueTime=PrologueSystem::ImpactTime+.01f;
+    opening.Update(intro,.1f,true); assert(opening.Events()==3);
+    intro.prologueTime=PrologueSystem::ImpactTime+.25f;
+    opening.Update(intro,.1f,true); assert(opening.Events()==4);
+    intro.prologueTime=PrologueSystem::EscapeStart; intro.moving=intro.sprint=true;
+    opening.Update(intro,.1f,false); assert(opening.Events()==4);
+    intro.prologueTime+=.1f;
+    opening.Update(intro,.1f,true); assert(opening.Events()==5);
+    intro.prologueTime=-1; intro.moving=false;
+    opening.Update(intro,.1f,true); assert(opening.Events()==5);
+    GameAudio::Engine theft(false); GameState fallen={}; fallen.prologueTime=PrologueSystem::TheftTime-.1f;
+    theft.Update(fallen,.1f,true); const auto beforeTheft=theft.Events();
+    fallen.prologueTime=PrologueSystem::TheftTime;
+    theft.Update(fallen,.1f,true); assert(theft.Events()==beforeTheft+1);
+    theft.Update(fallen,.1f,true); assert(theft.Events()==beforeTheft+1);
+    fallen.prologueTime=PrologueSystem::EscapeStart;
+    theft.Update(fallen,.1f,true); assert(theft.Events()==beforeTheft+2 && !fallen.moving);
     audio.Stop();
     std::cout << "PASS: nine distinct bounded audio cues, dry-run policy, real footsteps, hit edges, mute/menu/focus/load suppression\n";
 }

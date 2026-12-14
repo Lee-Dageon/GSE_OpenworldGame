@@ -3,6 +3,7 @@
 #include "../SimpleGame/SaveGame.h"
 #include "../SimpleGame/PlayerController.h"
 #include "../SimpleGame/NpcSystem.h"
+#include "../SimpleGame/PrologueSystem.h"
 #include <cassert>
 #include <iostream>
 
@@ -147,7 +148,7 @@ int main()
     // Swept movement cannot cross the house even with a one-second update.
     assert(!WorldLayout::CanMove(s.world,{-8,-1.7f},{-6,-1.7f}));
     GameState cinematic=CreateInitialGameState(); cinematic.prologueTime=0;
-    GameManager(cinematic).UpdateGame(8);
+    GameManager(cinematic).UpdateGame(PrologueSystem::Duration);
     assert(cinematic.prologueTime<0 && cinematic.prologueSeen && cinematic.player.x==cinematic.world.spawn.x);
     std::cout << "PASS: inventory/storage/equipment, concurrent contracts, base/farm/festival, chunks, save v1/v2, escort, rewards, collision, prologue\n";
 }

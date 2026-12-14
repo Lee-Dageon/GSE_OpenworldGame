@@ -19,7 +19,9 @@ int main()
 {
     GameState arrival=CreateInitialGameState(); const int base=arrival.attackPower;
     PrologueSystem::Start(arrival); assert(arrival.attackPower==base+7 && arrival.defense==6);
-    GameManager(arrival).UpdateGame(3);
+    GameManager(arrival).UpdateGame(PrologueSystem::RoadEnd);
+    assert(!arrival.prologueLossApplied && !arrival.moving && arrival.attackPower==base+7);
+    GameManager(arrival).UpdateGame(PrologueSystem::ImpactTime-PrologueSystem::RoadEnd);
     assert(arrival.prologueLossApplied && arrival.attackPower==base && arrival.defense==0 && !arrival.hunterBladeCrafted);
     assert(arrival.lostWeaponTier==1 && arrival.lostArmorTier==1);
     PrologueSystem::Finish(arrival); const int lost=arrival.attackPower; PrologueSystem::Finish(arrival);
@@ -32,6 +34,41 @@ int main()
     assert(arrival.weaponTier==2 && arrival.attackPower==improved);
     GameState skip=CreateInitialGameState(); PrologueSystem::Start(skip);
     GameInput::OnKeyDown(skip,27,false); assert(skip.prologueSeen && skip.prologueLossApplied && skip.attackPower==2);
+
+    // Every scene can be skipped without losing equipment twice or retaining cinematic movement.
+    for (float at : {0.0f,PrologueSystem::RoadEnd,PrologueSystem::ImpactTime,PrologueSystem::TheftTime,
+        PrologueSystem::EscapeStart,PrologueSystem::RecoverStart,PrologueSystem::CampTime})
+    {
+        GameState scene=CreateInitialGameState(); PrologueSystem::Start(scene);
+        PrologueSystem::Update(scene,at);
+        assert(scene.health==scene.maxHealth && scene.worldTime==0);
+        GameInput::OnKeyDown(scene,27,false);
+        assert(scene.prologueTime<0 && scene.prologueSeen && !scene.moving && !scene.sprint && scene.playerHitTime==0);
+        assert(scene.player.x==scene.world.spawn.x && scene.player.z==scene.world.spawn.z);
+        assert(scene.lostWeaponTier==1 && scene.lostArmorTier==1 && scene.attackPower==2);
+        const int power=scene.attackPower; PrologueSystem::Finish(scene); assert(scene.attackPower==power);
+    }
+    GameState sequence=CreateInitialGameState(); PrologueSystem::Start(sequence);
+    PrologueSystem::Update(sequence,-1); assert(sequence.prologueTime==0);
+    PrologueSystem::Update(sequence,PrologueSystem::EscapeStart);
+    assert(!sequence.moving && !sequence.sprint && sequence.prologueLossApplied);
+    assert(PrologueSystem::KnockedDown(sequence.prologueTime));
+    assert(PrologueSystem::KnockdownFrame(PrologueSystem::ImpactTime+.5f)==1);
+    assert(PrologueSystem::KnockdownFrame(PrologueSystem::RecoverStart)==2);
+    assert(!PrologueSystem::KnockedDown(PrologueSystem::RecoverEnd));
+    const Vec2 fallen=sequence.player;
+    const Vec2 stillFallen=PrologueSystem::PlayerPosition(sequence,PrologueSystem::EscapeEnd);
+    assert(fallen.x==stillFallen.x && fallen.z==stillFallen.z);
+    assert(PrologueSystem::PredatorDirection(PrologueSystem::PredatorFacing(sequence,PrologueSystem::RoadEnd))==0);
+    assert(PrologueSystem::PredatorDirection(PrologueSystem::PredatorFacing(sequence,PrologueSystem::EscapeStart))==2);
+    const Vec2 beastBefore=PrologueSystem::PredatorPosition(sequence,PrologueSystem::EscapeStart);
+    const Vec2 beastAfter=PrologueSystem::PredatorPosition(sequence,PrologueSystem::EscapeEnd);
+    assert(std::hypot(beastAfter.x-beastBefore.x,beastAfter.z-beastBefore.z)>20);
+    assert(PrologueSystem::Fade(PrologueSystem::CampTime)==1);
+    PrologueSystem::Update(sequence,PrologueSystem::CampTime-PrologueSystem::EscapeStart);
+    assert(!sequence.moving && !sequence.sprint && sequence.player.x==sequence.world.spawn.x);
+    PrologueSystem::Update(sequence,100);
+    assert(sequence.prologueTime<0 && sequence.prologueSeen && sequence.attackPower==2);
 
     GameState s=CreateInitialGameState(); s.player={980,600};
     RegionSystem::Stream(s); assert(s.regions.empty());

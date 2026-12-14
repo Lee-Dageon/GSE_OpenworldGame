@@ -86,15 +86,7 @@ void GameManager::UpdateGame(float deltaTime)
 {
     if (m_State.prologueTime>=0)
     {
-        m_State.prologueTime+=std::max(0.0f,deltaTime); m_State.time+=std::max(0.0f,deltaTime);
-        if (m_State.prologueTime>=3) PrologueSystem::LoseEquipment(m_State);
-        const float phase=std::clamp(m_State.prologueTime/8,0.0f,1.0f);
-        m_State.player={m_State.world.spawn.x-18*(1-phase),m_State.world.spawn.z-15*(1-phase)};
-        m_State.moving=true;
-        if (phase>=1)
-        {
-            PrologueSystem::Finish(m_State);
-        }
+        PrologueSystem::Update(m_State,deltaTime);
         return;
     }
     if (m_State.inventoryOpen || m_State.journalOpen || m_State.adventureOpen)

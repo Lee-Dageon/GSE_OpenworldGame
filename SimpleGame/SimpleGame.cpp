@@ -125,10 +125,34 @@ void DrawJournal()
     };
     if (s.prologueTime>=0)
     {
-        g_Renderer->DrawSolidRect(0,s.height*.36f,static_cast<float>(s.width),70*scale,0,.01f,.025f,.035f,.9f);
-        line(110,L"프롤로그 · 미개척지로 향하던 사냥꾼",1);
-        line(65,s.prologueTime<3 ? L"갑작스러운 포식자의 습격!" : s.prologueTime<5 ? L"장비를 잃고 야영지로 향합니다." : L"미라 장로에게서 생존과 사냥을 배우세요.",.8f);
-        line(-100,L"ESC 건너뛰기"); return;
+        const float t=s.prologueTime;
+        const int scene=PrologueSystem::Scene(t);
+        const wchar_t *titles[]={L"미개척지로 향하는 길",L"수풀 너머의 울음소리",L"갑작스러운 습격",L"장비를 빼앗기다",L"그린웨이크 야영지"};
+        const wchar_t *captions[][2]={
+            {L"나는 미개척지 조사대에 합류한",L"신참 사냥꾼이다."},
+            {L"야영지를 앞두고, 거대한 짐승이",L"길을 막아섰다."},
+            {L"돌진을 피하지 못했다.",L"충격에 철제 장비가 손에서 튕겨 나갔다."},
+            {L"몸을 일으키기도 전에, 짐승이",L"철제 장비를 낚아채 달아났다."},
+            {L"미라: 무사히 왔군요.",L"이곳의 사냥법부터 배워 봅시다."}};
+        const float impact=std::max(0.0f,1-std::abs(t-PrologueSystem::ImpactTime)/.2f);
+        if (impact>0)
+            g_Renderer->DrawSolidRect(0,0,static_cast<float>(s.width),static_cast<float>(s.height),0,.65f,.08f,.025f,impact*.35f);
+        const float fade=PrologueSystem::Fade(t);
+        if (fade>0)
+            g_Renderer->DrawSolidRect(0,0,static_cast<float>(s.width),static_cast<float>(s.height),0,0,0,0,fade);
+        const float topBar=std::max(58.0f,68*scale),bottomBar=PrologueSystem::SubtitleBar(s);
+        const float textScale=std::max(1.18f,1.4f*scale);
+        const float opacity=1-PrologueSystem::ExitBlend(t);
+        g_Renderer->DrawSolidRect(0,(s.height-topBar)*.5f,static_cast<float>(s.width),topBar,0,.01f,.015f,.02f,.96f*opacity);
+        g_Renderer->DrawSolidRect(0,-(s.height-bottomBar)*.5f,static_cast<float>(s.width),bottomBar,0,.01f,.015f,.02f,.96f*opacity);
+        g_Renderer->DrawLabel(s.width*.5f,s.height-topBar*.7f,titles[scene],.9f,.77f,.5f,std::max(1.1f,1.3f*scale),opacity,true);
+        const float captionAlpha=opacity*(scene==4 ? PrologueSystem::Progress(t,PrologueSystem::CampTime,PrologueSystem::FadeEnd) : 1);
+        g_Renderer->DrawLabel(s.width*.5f,bottomBar*.65f,captions[scene][0],1,.95f,.84f,textScale,captionAlpha,true);
+        g_Renderer->DrawLabel(s.width*.5f,bottomBar*.36f,captions[scene][1],1,.95f,.84f,textScale,captionAlpha,true);
+        if (t>=PrologueSystem::FadeEnd+1.5f)
+            g_Renderer->DrawLabel(s.width*.5f,bottomBar*.07f,L"미라 장로에게 E로 대화",.9f,.77f,.5f,std::max(.9f,scale),opacity,true);
+        g_Renderer->DrawLabel(s.width-100*std::max(.7f,scale),s.height-topBar-28*std::max(.7f,scale),L"ESC 건너뛰기",.85f,.85f,.85f,std::max(.85f,.95f*scale),opacity,true);
+        return;
     }
     const std::wstring sky=std::wstring(LivingWorld::SeasonName(s))+L" · "+LivingWorld::WeatherName(s)+L" · "+
         std::to_wstring(LivingWorld::Day(s)+1)+L"일 · J 의뢰/거점 · N 모험 · Z 무기";
@@ -380,10 +404,14 @@ void RenderScene()
             g_Renderer->DrawLabel(x + side * GameConstants::Combo::OutlineOffset, y - GameConstants::Combo::OutlineOffset, comboText.c_str(), .15f, .04f, .02f, scale, alpha, true);
         g_Renderer->DrawLabel(x, y, comboText.c_str(), 1, .78f + .22f * pop, .3f + .7f * pop, scale, alpha, true);
     }
-    if (!BossIntro::Active(g_GameState)) DrawChapterIntro();
+    if (!BossIntro::Active(g_GameState) && g_GameState.prologueTime<0) DrawChapterIntro();
     DrawBossIntro();
-    DrawStoryDecision();
-    if (!BossIntro::Active(g_GameState)) { DrawJournal(); DrawAdventureBook(); }
+    if (g_GameState.prologueTime<0) DrawStoryDecision();
+    if (!BossIntro::Active(g_GameState))
+    {
+        DrawJournal();
+        if (g_GameState.prologueTime<0) DrawAdventureBook();
+    }
     if (g_CapturePath && ++g_CaptureFrames == 5)
     {
         wchar_t filename[MAX_PATH];
